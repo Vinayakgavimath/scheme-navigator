@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scheme-navigator.local/schemas/profile-v1.json",
+  "title": "Scheme Navigator Applicant Answer and Evidence Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "answers", "evidence"],
+  "properties": {
+    "contract_version": {"enum": ["1.0", "1.1"]},
+    "answers": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+      "additionalProperties": {"$ref": "#/$defs/answer"}
+    },
+    "evidence": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/evidence"}
+    },
+    "entities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sites", "projects", "lenders", "facilities"],
+      "properties": {
+        "business_facts": {"$ref": "#/$defs/facts"},
+        "sites": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/site"}
+        },
+        "projects": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/project"}
+        },
+        "lenders": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/lender"}
+        },
+        "facilities": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/facility"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "nullableString": {
+      "anyOf": [
+        {"type": "string"},
+        {"type": "null"}
+      ]
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference_type", "reference_id"],
+      "properties": {
+        "reference_type": {
+          "enum": ["document", "source", "lookup", "rule", "mapping"]
+        },
+        "reference_id": {"type": "string", "minLength": 1},
+        "locator": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "derivation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference_type", "reference_id"],
+      "properties": {
+        "reference_type": {"enum": ["rule", "mapping"]},
+        "reference_id": {"type": "string", "minLength": 1}
+      }
+    },
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "answer_state",
+        "assertion_kind",
+        "evidence_ids",
+        "verification_status"
+      ],
+      "properties": {
+        "value": {
+          "type": ["string", "number", "boolean", "null"]
+        },
+        "answer_state": {
+          "enum": ["provided", "not_sure", "not_provided"]
+        },
+        "assertion_kind": {
+          "enum": [
+            "self_reported",
+            "document_checked",
+            "authoritative_lookup",
+            "system_derived"
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "verification_status": {
+          "enum": ["unverified", "verified", "stale", "rejected"]
+        },
+        "observed_at": {
+          "anyOf": [
+            {"type": "string", "format": "date-time"},
+            {"type": "null"}
+          ]
+        },
+        "effective_from": {
+          "anyOf": [
+            {"type": "string", "format": "date"},
+            {"type": "null"}
+          ]
+        },
+        "effective_to": {
+          "anyOf": [
+            {"type": "string", "format": "date"},
+            {"type": "null"}
+          ]
+        },
+        "derivation": {
+          "anyOf": [
+            {"$ref": "#/$defs/derivation"},
+            {"type": "null"}
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"answer_state": {"const": "provided"}}},
+          "then": {"properties": {"value": {"not": {"type": "null"}}}}
+        },
+        {
+          "if": {
+            "properties": {
+              "answer_state": {"enum": ["not_sure", "not_provided"]}
+            }
+          },
+          "then": {"properties": {"value": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"assertion_kind": {"const": "system_derived"}}},
+          "then": {"required": ["derivation"]}
+        }
+      ]
+    },
+    "facts": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+      "additionalProperties": {"$ref": "#/$defs/answer"}
+    },
+    "identifiedRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "facts"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "facts": {"$ref": "#/$defs/facts"}
+      }
+    },
+    "milestone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "facts"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "facts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["date"],
+          "properties": {
+            "date": {
+              "allOf": [
+                {"$ref": "#/$defs/answer"},
+                {
+                  "if": {"properties": {"answer_state": {"const": "provided"}}},
+                  "then": {"properties": {"value": {"type": "string", "format": "date"}}}
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "activity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "facts"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "facts": {"$ref": "#/$defs/facts"}
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "facts", "activities"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "facts": {"$ref": "#/$defs/facts"},
+        "activities": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/activity"}
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "site_id", "facts", "milestones", "assets"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "site_id": {"$ref": "#/$defs/nullableString"},
+        "facts": {"$ref": "#/$defs/facts"},
+        "milestones": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/milestone"}
+        },
+        "assets": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/identifiedRecord"}
+        }
+      }
+    },
+    "lender": {
+      "$ref": "#/$defs/identifiedRecord"
+    },
+    "facility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "facts", "lender_id"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "facts": {"$ref": "#/$defs/facts"},
+        "lender_id": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "origin",
+        "verification_status",
+        "evidence_type",
+        "description",
+        "reference"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "origin": {
+          "enum": ["user_provided", "official_lookup", "system_derived"]
+        },
+        "verification_status": {
+          "enum": ["unverified", "verified", "stale", "rejected"]
+        },
+        "evidence_type": {
+          "enum": [
+            "self_declaration",
+            "certificate",
+            "invoice",
+            "approval",
+            "official_lookup",
+            "professional_certificate",
+            "other"
+          ]
+        },
+        "description": {"type": "string"},
+        "reference": {
+          "anyOf": [
+            {"$ref": "#/$defs/reference"},
+            {"type": "null"}
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,498 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scheme-navigator.local/schemas/catalog-v1.json",
+  "title": "Scheme Navigator Knowledge Base",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "catalog_version",
+    "schema_version",
+    "source_as_of_date",
+    "authorities",
+    "profile_inputs",
+    "schemes",
+    "eligibility_rules",
+    "benefits",
+    "activities",
+    "documents",
+    "application_steps",
+    "sources",
+    "evidence"
+  ],
+  "properties": {
+    "catalog_version": {"type": "string", "minLength": 1},
+    "schema_version": {"type": "string", "minLength": 1},
+    "source_as_of_date": {"$ref": "#/$defs/date"},
+    "authorities": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/authority"}
+    },
+    "profile_inputs": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/profileInput"}
+    },
+    "schemes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/scheme"}
+    },
+    "eligibility_rules": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/eligibilityRule"}
+    },
+    "benefits": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/benefit"}
+    },
+    "activities": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/activity"}
+    },
+    "documents": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/document"}
+    },
+    "application_steps": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/applicationStep"}
+    },
+    "sources": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/source"}
+    },
+    "evidence": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/evidence"}
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "format": "date"
+    },
+    "nullableDate": {
+      "anyOf": [
+        {"$ref": "#/$defs/date"},
+        {"type": "null"}
+      ]
+    },
+    "nullableString": {
+      "anyOf": [
+        {"type": "string"},
+        {"type": "null"}
+      ]
+    },
+    "verificationStatus": {
+      "enum": ["verified", "needs_review", "stale", "withdrawn"]
+    },
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "jurisdiction", "relationship_note"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "jurisdiction": {"type": "string", "minLength": 1},
+        "relationship_note": {"type": "string"}
+      }
+    },
+    "profileInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "data_type", "description", "missing_semantics"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "data_type": {
+          "enum": ["string", "number", "boolean_tristate", "enum"]
+        },
+        "description": {"type": "string"},
+        "allowed_values": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "missing_semantics": {"type": "string"}
+      }
+    },
+    "scheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "jurisdiction",
+        "authority_id",
+        "support_type",
+        "visibility",
+        "current_status",
+        "catalogue_decision",
+        "target_beneficiaries",
+        "enterprise_classification",
+        "activity_scope_status",
+        "summary",
+        "official_scheme_url",
+        "application_url",
+        "application_url_status",
+        "source_ids",
+        "benefit_ids",
+        "activity_ids",
+        "document_ids",
+        "application_step_ids",
+        "cautions",
+        "missing_information"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "jurisdiction": {"type": "string", "minLength": 1},
+        "authority_id": {"type": "string", "minLength": 1},
+        "support_type": {
+          "enum": [
+            "loan",
+            "credit_guarantee",
+            "certification",
+            "capital_subsidy",
+            "ipr_reimbursement"
+          ]
+        },
+        "visibility": {"enum": ["active", "suppressed"]},
+        "current_status": {"type": "string"},
+        "catalogue_decision": {"type": "string"},
+        "target_beneficiaries": {"type": "string"},
+        "enterprise_classification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["applicability", "values", "verification_status", "note"],
+          "properties": {
+            "applicability": {
+              "enum": ["required", "benefit_tier", "target_only", "not_encoded"]
+            },
+            "values": {
+              "type": "array",
+              "items": {"type": "string"}
+            },
+            "verification_status": {"$ref": "#/$defs/verificationStatus"},
+            "note": {"type": "string"}
+          }
+        },
+        "activity_scope_status": {
+          "enum": ["complete", "partial", "not_enumerated", "not_reviewed"]
+        },
+        "summary": {"type": "string"},
+        "official_scheme_url": {"type": "string", "format": "uri"},
+        "application_url": {
+          "anyOf": [
+            {"type": "string", "format": "uri"},
+            {"type": "null"}
+          ]
+        },
+        "application_url_status": {"$ref": "#/$defs/verificationStatus"},
+        "source_ids": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "benefit_ids": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "activity_ids": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "document_ids": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "application_step_ids": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "cautions": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "missing_information": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "eligibilityRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scheme_id",
+        "label",
+        "condition_type",
+        "required_profile_field",
+        "additional_profile_fields",
+        "evaluation_status",
+        "source_id",
+        "source_locator",
+        "verification_status",
+        "effective_from",
+        "effective_to",
+        "parameters",
+        "failure_explanation"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "scheme_id": {"type": "string", "minLength": 1},
+        "label": {"type": "string", "minLength": 1},
+        "condition_type": {
+          "enum": [
+            "boolean_true",
+            "verified_enum_equals",
+            "verified_enum_in",
+            "enum_in",
+            "location_is_karnataka",
+            "conditional_boolean_true",
+            "conditional_number_lte",
+            "boolean_true_or_stage_in",
+            "manual_review"
+          ]
+        },
+        "required_profile_field": {"type": "string", "minLength": 1},
+        "additional_profile_fields": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "evaluation_status": {
+          "enum": ["profile_dependent", "manual_review"]
+        },
+        "source_id": {"type": "string", "minLength": 1},
+        "source_locator": {"$ref": "#/$defs/nullableString"},
+        "verification_status": {"$ref": "#/$defs/verificationStatus"},
+        "effective_from": {"$ref": "#/$defs/nullableDate"},
+        "effective_to": {"$ref": "#/$defs/nullableDate"},
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "expected_value": {"type": ["string", "number", "boolean"]},
+            "max_value": {"type": "number"},
+            "accepted_values": {
+              "type": "array",
+              "items": {"type": "string"}
+            },
+            "verification_field": {"type": "string"},
+            "applies_when": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["field", "operator", "value"],
+              "properties": {
+                "field": {"type": "string"},
+                "operator": {"enum": ["gt", "gte", "lt", "lte", "eq"]},
+                "value": {"type": ["string", "number", "boolean"]}
+              }
+            },
+            "fallback_field": {"type": "string"},
+            "fallback_values": {
+              "type": "array",
+              "items": {"type": "string"}
+            }
+          }
+        },
+        "failure_explanation": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "benefit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scheme_id",
+        "name",
+        "benefit_type",
+        "display_text",
+        "terms",
+        "source_id",
+        "source_locator",
+        "verification_status",
+        "effective_from",
+        "effective_to",
+        "uncertainty_note"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "scheme_id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "benefit_type": {"type": "string", "minLength": 1},
+        "display_text": {"type": "string"},
+        "terms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label"],
+            "properties": {
+              "label": {"type": "string", "minLength": 1},
+              "enterprise_classification": {"$ref": "#/$defs/nullableString"},
+              "zone": {"$ref": "#/$defs/nullableString"},
+              "category": {"$ref": "#/$defs/nullableString"},
+              "rate_percent": {"type": ["number", "null"]},
+              "rate_basis": {"$ref": "#/$defs/nullableString"},
+              "amount_min": {"type": ["number", "null"]},
+              "amount_min_inclusive": {"type": ["boolean", "null"]},
+              "amount_max": {"type": ["number", "null"]},
+              "amount_max_inclusive": {"type": ["boolean", "null"]},
+              "cap_amount": {"type": ["number", "null"]},
+              "currency": {"$ref": "#/$defs/nullableString"},
+              "unknown_fields": {
+                "type": "array",
+                "items": {"type": "string"}
+              }
+            }
+          }
+        },
+        "source_id": {"type": "string", "minLength": 1},
+        "source_locator": {"$ref": "#/$defs/nullableString"},
+        "verification_status": {"$ref": "#/$defs/verificationStatus"},
+        "effective_from": {"$ref": "#/$defs/nullableDate"},
+        "effective_to": {"$ref": "#/$defs/nullableDate"},
+        "uncertainty_note": {"type": "string"}
+      }
+    },
+    "activity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scheme_id",
+        "activity_name",
+        "inclusion",
+        "classification_code",
+        "source_id",
+        "source_locator",
+        "verification_status",
+        "note"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "scheme_id": {"type": "string", "minLength": 1},
+        "activity_name": {"type": "string", "minLength": 1},
+        "inclusion": {"type": "boolean"},
+        "classification_code": {"$ref": "#/$defs/nullableString"},
+        "source_id": {"type": "string", "minLength": 1},
+        "source_locator": {"$ref": "#/$defs/nullableString"},
+        "verification_status": {"$ref": "#/$defs/verificationStatus"},
+        "note": {"type": "string"}
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scheme_id",
+        "name",
+        "requirement_status",
+        "description",
+        "source_id",
+        "source_locator",
+        "verification_status"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "scheme_id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "requirement_status": {
+          "enum": ["required", "lender_specific", "likely", "unknown"]
+        },
+        "description": {"type": "string"},
+        "source_id": {"type": "string", "minLength": 1},
+        "source_locator": {"$ref": "#/$defs/nullableString"},
+        "verification_status": {"$ref": "#/$defs/verificationStatus"}
+      }
+    },
+    "applicationStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scheme_id",
+        "order",
+        "description",
+        "url",
+        "source_id",
+        "source_locator",
+        "verification_status"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "scheme_id": {"type": "string", "minLength": 1},
+        "order": {"type": "integer", "minimum": 1},
+        "description": {"type": "string"},
+        "url": {
+          "anyOf": [
+            {"type": "string", "format": "uri"},
+            {"type": "null"}
+          ]
+        },
+        "source_id": {"type": "string", "minLength": 1},
+        "source_locator": {"$ref": "#/$defs/nullableString"},
+        "verification_status": {"$ref": "#/$defs/verificationStatus"}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "publisher",
+        "title",
+        "official_url",
+        "publication_or_update_date",
+        "checked_at",
+        "relevant_section",
+        "reviewer",
+        "verification_status",
+        "source_note"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "publisher": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1},
+        "official_url": {"type": "string", "format": "uri"},
+        "publication_or_update_date": {"$ref": "#/$defs/nullableDate"},
+        "checked_at": {"$ref": "#/$defs/date"},
+        "relevant_section": {"$ref": "#/$defs/nullableString"},
+        "reviewer": {"$ref": "#/$defs/nullableString"},
+        "verification_status": {"$ref": "#/$defs/verificationStatus"},
+        "source_note": {"type": "string"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "claim_type",
+        "claim_id",
+        "source_id",
+        "source_locator",
+        "claim_text",
+        "verification_status",
+        "review_note"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "claim_type": {
+          "enum": [
+            "eligibility_rule",
+            "benefit",
+            "activity",
+            "document",
+            "application_step"
+          ]
+        },
+        "claim_id": {"type": "string", "minLength": 1},
+        "source_id": {"type": "string", "minLength": 1},
+        "source_locator": {"$ref": "#/$defs/nullableString"},
+        "claim_text": {"type": "string", "minLength": 1},
+        "verification_status": {"$ref": "#/$defs/verificationStatus"},
+        "review_note": {"type": "string"}
+      }
+    }
+  }
+}

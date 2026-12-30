@@ -1,0 +1,11 @@
+{
+  "release_id": "v1.2.0",
+  "catalog_version": "1.2.0",
+  "schema_version": "1.1.0",
+  "created_at": "2026-12-30T02:46:32+00:00",
+  "change_summary": "Adds a typed Tarun Plus upper-bound check and keeps activity, CGTMSE lender/facility, and disputed Karnataka claims blocked pending official review. No source verification status or unsupported scheme facts were upgraded.",
+  "sha256": {
+    "catalog.json": "cd8043a3f6cbaab38df23a6269b2e19c1ebfbbef2ae6cd8d0b1cad314018dff1",
+    "schema.json": "3eba3340c7ec58eb0055867f42341fcfdb996d5fbbcb9a0b28d160cfbeafb3df"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "release_id": "v1.1.0",
+  "catalog_version": "1.1.0",
+  "schema_version": "1.0.0",
+  "created_at": "2026-12-30T02:41:26+00:00",
+  "change_summary": "Blocked claims requiring unresolved activity classification, MLI/facility review, or disputed Karnataka classification, activity, zone, investment, and timing interpretations. No scheme facts or source claims were added.",
+  "sha256": {
+    "catalog.json": "26695104501e1f70247c7f40e98b34b9a11feeed94375cfca671e3aa9792aefe",
+    "schema.json": "1f2ceb96a73c6d1161859a9e13f597c75318655dc487a22cc91b03928f71f56e"
+  }
+}

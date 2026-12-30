@@ -1,0 +1,28 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python caches and test/type-check artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local environment settings and credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Generated build and temporary files
+build/
+dist/
+*.log
+*.tmp
+*.temp

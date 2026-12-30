@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scheme-navigator.local/schemas/assessment-record-v1.json",
+  "title": "Scheme Navigator User-Exported Assessment Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_version",
+    "evaluated_at",
+    "evaluator_version",
+    "release",
+    "scheme_id",
+    "profile",
+    "assessment",
+    "record_sha256"
+  ],
+  "properties": {
+    "record_version": {"const": "1.0"},
+    "evaluated_at": {"type": "string", "format": "date-time"},
+    "evaluator_version": {"type": "string", "minLength": 1},
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "release_id",
+        "catalog_version",
+        "schema_version",
+        "catalog_sha256",
+        "schema_sha256",
+        "source_versions"
+      ],
+      "properties": {
+        "release_id": {"type": "string", "minLength": 1},
+        "catalog_version": {"type": "string", "minLength": 1},
+        "schema_version": {"type": "string", "minLength": 1},
+        "catalog_sha256": {"$ref": "#/$defs/sha256"},
+        "schema_sha256": {"$ref": "#/$defs/sha256"},
+        "source_versions": {
+          "type": "object",
+          "propertyNames": {"minLength": 1},
+          "additionalProperties": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "scheme_id": {"type": "string", "minLength": 1},
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "answers", "evidence"],
+      "properties": {
+        "contract_version": {"enum": ["1.0", "1.1"]},
+        "answers": {"type": "object"},
+        "evidence": {"type": "array"}
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "required": ["scheme_id", "outcome", "conditions"],
+      "properties": {
+        "scheme_id": {"type": "string", "minLength": 1},
+        "outcome": {
+          "enum": [
+            "Potential match",
+            "Not a match on known criteria",
+            "More information needed"
+          ]
+        },
+        "conditions": {"type": "array"}
+      }
+    },
+    "record_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

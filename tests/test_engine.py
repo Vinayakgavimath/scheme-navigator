@@ -50,19 +50,20 @@ class EngineTests(unittest.TestCase):
         cgtmse = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-002")
         self.assertEqual(cgtmse["checks"]["Micro or small enterprise"], "Not satisfied")
 
-    def test_pmmy_still_uses_explicit_income_generating_evidence(self):
+    def test_pmmy_activity_remains_unknown_without_a_supported_activity_classifier(self):
         profile = self.base()
         pmmy = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-001")
-        self.assertEqual(pmmy["checks"]["Income-generating eligible activity"], "Satisfied")
+        self.assertEqual(pmmy["checks"]["Income-generating eligible activity"], "Unknown")
         profile["income_generating"] = False
         pmmy = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-001")
-        self.assertEqual(pmmy["checks"]["Income-generating eligible activity"], "Not satisfied")
+        self.assertEqual(pmmy["checks"]["Income-generating eligible activity"], "Unknown")
 
     def test_pmmy_tarun_plus_boundary_and_prior_repayment(self):
         profile = self.base()
         profile.update({"loan_amount_lakh": 10, "prior_tarun_repaid": True})
         pmmy = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-001")
         self.assertNotIn("Tarun Plus prior Tarun repayment", pmmy["checks"])
+        self.assertNotIn("Tarun Plus maximum loan amount", pmmy["checks"])
 
         profile["loan_amount_lakh"] = 10.01
         for answer, expected in (
@@ -74,6 +75,17 @@ class EngineTests(unittest.TestCase):
                 profile["prior_tarun_repaid"] = answer
                 pmmy = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-001")
                 self.assertEqual(pmmy["checks"]["Tarun Plus prior Tarun repayment"], expected)
+
+        profile.update({"loan_amount_lakh": 20, "prior_tarun_repaid": True})
+        pmmy = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-001")
+        self.assertEqual(pmmy["checks"]["Tarun Plus maximum loan amount"], "Satisfied")
+
+        profile["loan_amount_lakh"] = 20.01
+        pmmy = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-001")
+        self.assertEqual(
+            pmmy["checks"]["Tarun Plus maximum loan amount"],
+            "Not satisfied",
+        )
 
     def test_zed_requires_manufacturing_and_udyam(self):
         profile = self.base()
@@ -94,14 +106,14 @@ class EngineTests(unittest.TestCase):
         zed = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-003")
         self.assertEqual(zed["checks"]["Valid Udyam registration"], "Unknown")
 
-    def test_cgtmse_lender_answer_does_not_establish_guarantee_coverage(self):
+    def test_cgtmse_lender_answer_does_not_establish_mli_or_facility_eligibility(self):
         profile = self.base()
         profile["participating_lender"] = True
         cgtmse = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-002")
 
         self.assertEqual(
             cgtmse["checks"]["Participating lender and eligible credit facility"],
-            "Satisfied",
+            "Unknown",
         )
         self.assertTrue(any("lender-mediated" in reason for reason in cgtmse["reasons"]))
         self.assertFalse(any("coverage" in label.lower() or "accepted" in label.lower()
@@ -114,12 +126,12 @@ class EngineTests(unittest.TestCase):
         cgtmse = next(item for item in evaluate(profile) if item["scheme"]["id"] == "IN-CENTRAL-002")
         self.assertEqual(cgtmse["status"], "More information needed")
 
-    def test_verified_small_classification_matches_only_small_subsidy_pathway(self):
+    def test_verified_udyam_small_does_not_resolve_karnataka_policy_classification(self):
         profile = self.scenario3_profile()
         micro = self.karnataka_result(profile, "KA-STATE-001")
         small = self.karnataka_result(profile, "KA-STATE-002")
-        self.assertEqual(micro["checks"]["Enterprise classification"], "Not satisfied")
-        self.assertEqual(small["checks"]["Enterprise classification"], "Satisfied")
+        self.assertEqual(micro["checks"]["Enterprise classification"], "Unknown")
+        self.assertEqual(small["checks"]["Enterprise classification"], "Unknown")
         self.assertEqual(small["status"], "More information needed")
 
     def test_unverified_or_assumed_small_classification_stays_unknown(self):
@@ -146,7 +158,10 @@ class EngineTests(unittest.TestCase):
         profile = self.scenario3_profile()
         result = self.karnataka_result(profile, "KA-STATE-002")
         self.assertEqual(result["checks"]["Eligible industrial activity"], "Unknown")
-        self.assertEqual(result["check_details"]["Eligible industrial activity"], "Not provided")
+        self.assertIn(
+            "blocked",
+            result["check_details"]["Eligible industrial activity"],
+        )
 
     def test_missing_qualifying_asset_evidence_stays_unknown(self):
         profile = self.scenario3_profile()
@@ -154,19 +169,29 @@ class EngineTests(unittest.TestCase):
         result = self.karnataka_result(profile, "KA-STATE-002")
         self.assertEqual(result["checks"]["Qualifying new fixed-asset investment"], "Unknown")
 
-    def test_explicit_negative_evidence_produces_not_satisfied(self):
+    def test_karnataka_claims_remain_unknown_even_when_legacy_booleans_are_set(self):
         profile = self.scenario3_profile()
         profile.update({
             "industrial_activity": False,
             "qualifying_new_assets": False,
-            "zone_confirmed": False,
-            "guidelines_verified": False,
+            "zone_confirmed": True,
+            "guidelines_verified": True,
         })
         result = self.karnataka_result(profile, "KA-STATE-002")
-        self.assertEqual(result["checks"]["Eligible industrial activity"], "Not satisfied")
-        self.assertEqual(result["checks"]["Qualifying new fixed-asset investment"], "Not satisfied")
-        self.assertEqual(result["checks"]["Official taluk and policy zone confirmed"], "Not satisfied")
-        self.assertEqual(result["checks"]["Investment timing and operative guideline conditions verified"], "Not satisfied")
+        self.assertEqual(result["checks"]["Enterprise classification"], "Unknown")
+        self.assertEqual(result["checks"]["Eligible industrial activity"], "Unknown")
+        self.assertEqual(result["checks"]["Qualifying new fixed-asset investment"], "Unknown")
+        self.assertEqual(result["checks"]["Official taluk and policy zone confirmed"], "Unknown")
+        self.assertEqual(result["checks"]["Investment timing and operative guideline conditions verified"], "Unknown")
+
+    def test_explicit_negative_verified_zed_conditions_remain_not_satisfied(self):
+        profile = self.base()
+        profile["manufacturing"] = False
+        zed = next(
+            item for item in evaluate(profile)
+            if item["scheme"]["id"] == "IN-CENTRAL-003"
+        )
+        self.assertEqual(zed["checks"]["Manufacturing business"], "Not satisfied")
 
     def test_no_not_sure_and_not_provided_remain_distinguishable(self):
         self.assertEqual(normalize_tristate_answer("No"), (True, False))
@@ -188,19 +213,35 @@ class EngineTests(unittest.TestCase):
                 not_provided = self.karnataka_result(profile, "KA-STATE-002")
                 self.assertEqual(unsure["checks"][check_name], "Unknown")
                 self.assertEqual(not_provided["checks"][check_name], "Unknown")
-                self.assertEqual(unsure["check_details"][check_name], "Not sure")
-                self.assertEqual(not_provided["check_details"][check_name], "Not provided")
+                unsure_condition = next(
+                    item for item in unsure["conditions"] if item["label"] == check_name
+                )
+                missing_condition = next(
+                    item for item in not_provided["conditions"] if item["label"] == check_name
+                )
+                self.assertEqual(
+                    unsure_condition["input_facts"][0]["answer_state"],
+                    "not_sure",
+                )
+                self.assertEqual(
+                    missing_condition["input_facts"][0]["answer_state"],
+                    "not_provided",
+                )
 
     def test_zone_is_not_inferred_from_city_or_taluk(self):
         profile = self.scenario3_profile()
         profile.update({"district": "Bengaluru Urban", "taluk": "Bengaluru"})
         result = self.karnataka_result(profile, "KA-STATE-002")
         self.assertEqual(result["checks"]["Official taluk and policy zone confirmed"], "Unknown")
-        self.assertEqual(result["check_details"]["Official taluk and policy zone confirmed"], "Not provided")
+        zone_condition = next(
+            item for item in result["conditions"]
+            if item["label"] == "Official taluk and policy zone confirmed"
+        )
+        self.assertEqual(zone_condition["input_facts"][0]["answer_state"], "not_provided")
 
     def test_micro_karnataka_subsidy_not_automatically_eligible(self):
         result = self.karnataka_result(self.base(), "KA-STATE-001")
-        self.assertEqual(result["status"], "Not a match on known criteria")
+        self.assertEqual(result["status"], "More information needed")
 
     def test_profile_requires_activity(self):
         self.assertTrue(validate_profile({"activity": ""}))

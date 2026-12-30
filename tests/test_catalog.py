@@ -11,6 +11,7 @@ from scheme_navigator.catalog import (
     validate_catalog,
 )
 from scheme_navigator.engine import SCHEMES, evaluate
+from scheme_navigator.release import ReleaseValidationError, load_release
 
 
 class CatalogTests(unittest.TestCase):
@@ -19,7 +20,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_valid_catalog_passes_schema_and_reference_validation(self):
         validated = validate_catalog(copy.deepcopy(self.catalog))
-        self.assertEqual(validated["catalog_version"], "1.0.0")
+        self.assertEqual(validated["catalog_version"], "1.2.0")
 
     def test_invalid_scheme_record_is_rejected(self):
         catalog = copy.deepcopy(self.catalog)
@@ -77,6 +78,53 @@ class CatalogTests(unittest.TestCase):
         snapshot_catalog = json.loads((snapshot_dir / "catalog.json").read_text(encoding="utf-8"))
         snapshot_schema = json.loads((snapshot_dir / "schema.json").read_text(encoding="utf-8"))
         validate_catalog(snapshot_catalog, snapshot_schema)
+
+    def test_current_release_is_valid_and_does_not_rewrite_scheme_facts(self):
+        baseline = load_release("v1.0.0")["catalog"]
+        current = load_release("v1.2.0")["catalog"]
+        for collection in ("benefits", "activities", "documents", "application_steps", "sources"):
+            self.assertEqual(current[collection], baseline[collection])
+        current_evidence = {item["id"]: item for item in current["evidence"]}
+        for item in baseline["evidence"]:
+            self.assertEqual(current_evidence[item["id"]], item)
+        self.assertEqual(current_evidence["EVID-PMMY-R003"]["verification_status"], "needs_review")
+        self.assertEqual(
+            {item["id"] for item in current["schemes"] if item["visibility"] == "active"},
+            {item["id"] for item in baseline["schemes"] if item["visibility"] == "active"},
+        )
+
+        blocked_rules = {
+            "PMMY-R001",
+            "CGTMSE-R002",
+            "KA-MICRO-R001",
+            "KA-MICRO-R003",
+            "KA-MICRO-R004",
+            "KA-MICRO-R005",
+            "KA-MICRO-R006",
+            "KA-SMALL-R001",
+            "KA-SMALL-R003",
+            "KA-SMALL-R004",
+            "KA-SMALL-R005",
+            "KA-SMALL-R006",
+        }
+        evaluation_states = {
+            rule["id"]: rule["evaluation_status"]
+            for rule in current["eligibility_rules"]
+        }
+        self.assertTrue(all(
+            evaluation_states[rule_id] == "manual_review"
+            for rule_id in blocked_rules
+        ))
+
+    def test_assessment_replay_release_hashes_validate(self):
+        release = load_release("v1.2.0")
+
+        self.assertEqual(release["manifest"]["catalog_version"], "1.2.0")
+        self.assertEqual(release["catalog"]["catalog_version"], "1.2.0")
+
+    def test_release_loader_rejects_non_version_path_input(self):
+        with self.assertRaisesRegex(ReleaseValidationError, "Invalid release identifier"):
+            load_release("..\\catalog.json")
 
 
 if __name__ == "__main__":

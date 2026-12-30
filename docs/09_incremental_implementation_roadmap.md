@@ -1,22 +1,23 @@
 # Scheme Navigator Incremental Implementation Roadmap
 
-**Status:** Proposed execution roadmap based on the approved product-owner decisions and [implementation design](./08_implementation_design.md).  
-**Scope:** Planning only. This document does not modify runtime behavior, catalogue data, or eligibility rules.
+**Status:** Implementation reference. The current MVP delivery and deviations are recorded in [10_mvp_implementation_report.md](./10_mvp_implementation_report.md).
+**Scope:** The roadmap remains the delivery reference; implementation status, intentional rule gates, and deviations are documented in the implementation report.
 
 ## 1. Delivery principles and current baseline
 
 Deliver one independently testable vertical slice at a time. Every phase ends with both automated regression coverage and a runnable Streamlit checkpoint. Keep the existing deterministic engine as the sole eligibility authority throughout.
 
-Current implementation facts that shape the sequence:
+Current implementation facts:
 
-- [app.py](../app.py) collects discovery and detailed-assessment answers in one form and sends one flat profile to the engine.
-- [engine.py](../scheme_navigator/engine.py) loads the catalogue at import, applies fixed operators, and returns `Satisfied`, `Not satisfied`, or `Unknown`.
-- [catalog.py](../scheme_navigator/catalog.py), [catalog.json](../scheme_navigator/knowledge_base/catalog.json), and [schema.json](../scheme_navigator/knowledge_base/schema.json) implement and validate a v1 declarative catalogue. Five schemes are active; IPR remains suppressed.
-- [test_engine.py](../tests/test_engine.py) and [test_catalog.py](../tests/test_catalog.py) contain the current regression suite. [README.md](../README.md) documents `python -m unittest discover -s tests -v`.
-- PMMY and ZED have useful current paths to preserve. PMMY's general activity predicate is only partially verified; do not broaden it into an unsupported activity taxonomy. ZED participation is distinct from certification completion.
-- CGTMSE currently uses a lender Boolean and does not establish MLI status, facility eligibility, guarantee lodgement, or acceptance.
-- Karnataka's classification precedence and positive Micro/Small activity scope remain unresolved. Keep both subsidy pathways discoverable as conditional research leads, with classification/activity outcomes `Unknown`; do not calculate subsidy amounts.
-- The current workspace has no Git repository. Before implementation, establish version control or an equivalent controlled, immutable backup process. Do not claim a rollback point exists until it has been created and verified.
+- [app.py](../app.py) delegates to [ui.py](../scheme_navigator/ui.py), which separates broad discovery, selected scheme details, and scheme-specific assessment in the user journey.
+- [discovery.py](../scheme_navigator/discovery.py) returns route relevance only. [engine.py](../scheme_navigator/engine.py) remains the deterministic status authority and supports legacy profiles plus selected-scheme and release-aware evaluation.
+- [profile.py](../scheme_navigator/profile.py) validates common answers/evidence and optional site/activity/project/asset/lender/facility records. These structured records do not become eligibility facts by themselves.
+- [catalog.py](../scheme_navigator/catalog.py), [catalog.json](../scheme_navigator/knowledge_base/catalog.json), and [schema.json](../scheme_navigator/knowledge_base/schema.json) validate catalogue release `1.2.0`. Five schemes are active; IPR remains suppressed.
+- Immutable releases `v1.0.0`, `v1.1.0`, and `v1.2.0` are retained. The v1.2 release adds the PMMY Tarun Plus upper-bound operator and keeps unsupported PMMY activity, CGTMSE MLI/facility, and disputed Karnataka rules blocked.
+- PMMY and ZED remain supported. PMMY activity eligibility is Unknown pending a supported classifier; ZED self-reported participation answers are explicitly distinguished from portal verification/certification.
+- CGTMSE identity, facility, limit/exposure, security, borrower/account, lodgement, and acceptance components are not evaluated without current reviewed evidence.
+- Karnataka classification, activity, zone, asset, and timing remain Unknown. Site/project/asset inputs are captured without choosing the disputed rules or calculating subsidy amounts.
+- Git is initialized on `master`; the protected Phase 0 baseline is `06fc83b`. Existing Phase 1 uncommitted work was backed up before this implementation; see the implementation report for validation and remaining limitations.
 
 ### Cross-phase release gates
 

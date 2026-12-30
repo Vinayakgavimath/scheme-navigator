@@ -1,0 +1,1458 @@
+{
+  "catalog_version": "1.2.0",
+  "schema_version": "1.1.0",
+  "source_as_of_date": "2026-12-29",
+  "authorities": [
+    {
+      "id": "AUTH-DFS",
+      "name": "Department of Financial Services, Ministry of Finance",
+      "jurisdiction": "India",
+      "relationship_note": "Administering department recorded in the scheme master workbook."
+    },
+    {
+      "id": "AUTH-CGTMSE",
+      "name": "Credit Guarantee Fund Trust for Micro and Small Enterprises (CGTMSE)",
+      "jurisdiction": "India",
+      "relationship_note": "Trust set up by the Ministry of MSME and SIDBI, as recorded in the scheme master workbook."
+    },
+    {
+      "id": "AUTH-MSME",
+      "name": "Ministry of Micro, Small and Medium Enterprises",
+      "jurisdiction": "India",
+      "relationship_note": "Administering ministry recorded in the scheme master workbook."
+    },
+    {
+      "id": "AUTH-KA-DIC",
+      "name": "Government of Karnataka, Department of Industries and Commerce",
+      "jurisdiction": "Karnataka, India",
+      "relationship_note": "Department recorded in the scheme master workbook; applicant-specific DIC jurisdiction must be confirmed."
+    }
+  ],
+  "profile_inputs": [
+    {
+      "id": "activity",
+      "data_type": "string",
+      "description": "Applicant description of the main business activity.",
+      "missing_semantics": "Missing or unclassified activity is not evidence of eligibility."
+    },
+    {
+      "id": "enterprise_size",
+      "data_type": "enum",
+      "description": "Current enterprise classification.",
+      "allowed_values": ["Micro", "Small", "Medium"],
+      "missing_semantics": "Only an exact classification explicitly verified against current Udyam evidence is treated as confirmed."
+    },
+    {
+      "id": "enterprise_size_verified",
+      "data_type": "boolean_tristate",
+      "description": "Whether the selected enterprise classification was verified against the current Udyam record.",
+      "missing_semantics": "False, null, or omitted verification does not confirm the classification."
+    },
+    {
+      "id": "udyam",
+      "data_type": "boolean_tristate",
+      "description": "Whether valid Udyam registration is present.",
+      "missing_semantics": "False means explicitly absent; null means Not sure; omitted means Not provided."
+    },
+    {
+      "id": "manufacturing",
+      "data_type": "boolean_tristate",
+      "description": "Whether the unit is mainly engaged in manufacturing.",
+      "missing_semantics": "Manufacturing status does not by itself establish scheme-specific activity eligibility."
+    },
+    {
+      "id": "income_generating",
+      "data_type": "boolean_tristate",
+      "description": "Whether the activity is income-generating.",
+      "missing_semantics": "False, null, or omitted remain distinct."
+    },
+    {
+      "id": "state",
+      "data_type": "string",
+      "description": "Business location state.",
+      "missing_semantics": "Missing state is Unknown; no zone is inferred from city, district, or taluk."
+    },
+    {
+      "id": "loan_amount_lakh",
+      "data_type": "number",
+      "description": "Expected loan amount in lakh, if supplied.",
+      "missing_semantics": "Missing amount does not activate amount-specific conditions."
+    },
+    {
+      "id": "prior_tarun_repaid",
+      "data_type": "boolean_tristate",
+      "description": "Whether an earlier Tarun loan was successfully repaid.",
+      "missing_semantics": "False, null, or omitted remain distinct."
+    },
+    {
+      "id": "participating_lender",
+      "data_type": "boolean_tristate",
+      "description": "Whether a participating lender has been identified.",
+      "missing_semantics": "Applicant identification is only a proxy; live MLI membership and facility eligibility are not verified."
+    },
+    {
+      "id": "industrial_activity",
+      "data_type": "boolean_tristate",
+      "description": "Whether the activity has been verified as eligible under Karnataka policy and exclusions.",
+      "missing_semantics": "Manufacturing alone is not evidence; false, null, and omitted remain distinct."
+    },
+    {
+      "id": "investment_stage",
+      "data_type": "enum",
+      "description": "New investment, expansion/modernisation, existing operations only, or no investment planned.",
+      "allowed_values": [
+        "New unit / new investment planned",
+        "Expansion / modernisation with additional new assets",
+        "Existing operations only",
+        "No investment planned"
+      ],
+      "missing_semantics": "Stage does not establish asset eligibility or investment date."
+    },
+    {
+      "id": "qualifying_new_assets",
+      "data_type": "boolean_tristate",
+      "description": "Whether the applicant has evidence that new fixed assets qualify.",
+      "missing_semantics": "False, null, or omitted remain distinct; expansion alone does not establish eligibility."
+    },
+    {
+      "id": "zone_confirmed",
+      "data_type": "boolean_tristate",
+      "description": "Whether the exact taluk-to-policy-zone mapping has been officially confirmed.",
+      "missing_semantics": "No city, district, or taluk is used to infer a zone."
+    },
+    {
+      "id": "guidelines_verified",
+      "data_type": "boolean_tristate",
+      "description": "Whether current operative guideline conditions and investment timing have been verified.",
+      "missing_semantics": "No investment date or timing evidence is inferred."
+    },
+    {
+      "id": "ip_type",
+      "data_type": "enum",
+      "description": "IPR type for the suppressed research record.",
+      "allowed_values": ["Patent", "Trademark", "GI", "Design"],
+      "missing_semantics": "Missing IPR type remains Unknown."
+    }
+  ],
+  "schemes": [
+    {
+      "id": "IN-CENTRAL-001",
+      "name": "Pradhan Mantri MUDRA Yojana (PMMY)",
+      "jurisdiction": "India",
+      "authority_id": "AUTH-DFS",
+      "support_type": "loan",
+      "visibility": "active",
+      "current_status": "Official scheme page and 2026 PIB release recorded; lender-specific process and terms vary.",
+      "catalogue_decision": "Include in MVP recommendations; a match is not loan sanction.",
+      "target_beneficiaries": "Micro enterprises with income-generating business activity in eligible sectors, as stated in the scheme master.",
+      "enterprise_classification": {
+        "applicability": "target_only",
+        "values": [],
+        "verification_status": "needs_review",
+        "note": "The workbook describes micro enterprises as the target; the runtime does not impose a separate Udyam-classification rule."
+      },
+      "activity_scope_status": "partial",
+      "summary": "Business loan route for eligible income-generating micro business activity. The lender makes the credit decision.",
+      "official_scheme_url": "https://www.financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy",
+      "application_url": null,
+      "application_url_status": "needs_review",
+      "source_ids": ["SRC-PMMY-DFS", "SRC-PMMY-PIB"],
+      "benefit_ids": ["BEN-PMMY-BANDS"],
+      "activity_ids": ["ACT-PMMY-MANUFACTURING", "ACT-PMMY-TRADING", "ACT-PMMY-SERVICES", "ACT-PMMY-AGRI-ALLIED"],
+      "document_ids": ["DOC-PMMY-LENDER"],
+      "application_step_ids": ["STEP-PMMY-LENDER"],
+      "cautions": ["PMMY is a loan, not a grant. A participating lender assesses the application and repayment capacity."],
+      "missing_information": [
+        "No lender-specific application URL or universal document checklist is recorded.",
+        "The runtime's income-generating answer does not encode the eligible-sector taxonomy or a full excluded-activity list."
+      ]
+    },
+    {
+      "id": "IN-CENTRAL-002",
+      "name": "Credit Guarantee Scheme for Micro and Small Enterprises (CGTMSE)",
+      "jurisdiction": "India",
+      "authority_id": "AUTH-CGTMSE",
+      "support_type": "credit_guarantee",
+      "visibility": "active",
+      "current_status": "Official scheme document dated 2025-01-01 is recorded; later circular applicability requires review.",
+      "catalogue_decision": "Include as a lender-mediated route; never describe as direct funding.",
+      "target_beneficiaries": "New or existing micro and small enterprises seeking institutional credit.",
+      "enterprise_classification": {
+        "applicability": "required",
+        "values": ["Micro", "Small"],
+        "verification_status": "needs_review",
+        "note": "MSE classification is described in the workbook; current borrower and facility conditions need rule-level confirmation."
+      },
+      "activity_scope_status": "not_enumerated",
+      "summary": "A credit-guarantee route that a participating lender may use for an eligible MSE credit facility. CGTMSE does not lend directly to the business.",
+      "official_scheme_url": "https://www.cgtmse.in/",
+      "application_url": null,
+      "application_url_status": "needs_review",
+      "source_ids": ["SRC-CGTMSE-SCHEME", "SRC-CGTMSE-PROCESS"],
+      "benefit_ids": ["BEN-CGTMSE-GUARANTEE"],
+      "activity_ids": [],
+      "document_ids": ["DOC-CGTMSE-LENDER"],
+      "application_step_ids": ["STEP-CGTMSE-BORROWER", "STEP-CGTMSE-LENDER"],
+      "cautions": ["CGTMSE is a lender-mediated guarantee mechanism. The lender sanctions the credit and decides whether to seek guarantee cover."],
+      "missing_information": [
+        "Current lender/category-specific caps, fees, eligible facilities, and later circular applicability require review.",
+        "The runtime lender-identification field does not verify the live Member Lending Institution list or facility eligibility.",
+        "No universal borrower document checklist or direct borrower application endpoint is recorded."
+      ]
+    },
+    {
+      "id": "IN-CENTRAL-003",
+      "name": "MSME Sustainable (ZED) Certification",
+      "jurisdiction": "India",
+      "authority_id": "AUTH-MSME",
+      "support_type": "certification",
+      "visibility": "active",
+      "current_status": "Official ZED portal publishes eligibility, certification process, and subsidy information.",
+      "catalogue_decision": "Include for manufacturing MSMEs; distinguish certification support from equipment funding.",
+      "target_beneficiaries": "Manufacturing-sector MSMEs registered on the Udyam portal.",
+      "enterprise_classification": {
+        "applicability": "benefit_tier",
+        "values": ["Micro", "Small", "Medium"],
+        "verification_status": "verified",
+        "note": "Certification subsidy rates vary by enterprise classification; current classification evidence is applicant-specific."
+      },
+      "activity_scope_status": "partial",
+      "summary": "Certification and capability-improvement support for manufacturing MSMEs with Udyam registration. It is not machinery purchase funding.",
+      "official_scheme_url": "https://zed.msme.gov.in/",
+      "application_url": "https://zed.msme.gov.in/",
+      "application_url_status": "verified",
+      "source_ids": ["SRC-ZED-FAQ", "SRC-ZED-SUBSIDY", "SRC-ZED-CERT-PROCESS", "SRC-ZED-DOCUMENTS"],
+      "benefit_ids": ["BEN-ZED-BASE", "BEN-ZED-ADDITIONAL", "BEN-ZED-JOINING-REWARD"],
+      "activity_ids": ["ACT-ZED-MANUFACTURING", "ACT-ZED-SERVICES"],
+      "document_ids": ["DOC-ZED-UDYAM", "DOC-ZED-UNDERTAKING"],
+      "application_step_ids": ["STEP-ZED-REGISTRATION", "STEP-ZED-PLEDGE", "STEP-ZED-CERTIFICATION"],
+      "cautions": [
+        "ZED supports certification. It does not pay for machinery purchases.",
+        "Certification does not replace other regulatory requirements or certifications."
+      ],
+      "missing_information": [
+        "Confirm current caps, eligibility for each additional benefit, and stacking before calculating applicant-specific support.",
+        "The certification-process page was last updated 2022-04-27; use current guidelines and addenda linked on the documents page."
+      ]
+    },
+    {
+      "id": "KA-STATE-001",
+      "name": "Karnataka Industrial Policy 2025-30: Capital Subsidy for Micro Enterprises",
+      "jurisdiction": "Karnataka, India",
+      "authority_id": "AUTH-KA-DIC",
+      "support_type": "capital_subsidy",
+      "visibility": "active",
+      "current_status": "Operative guidelines approved by Government letter dated 2026-04-10 are recorded; applicant-specific calculation and workflow remain under review.",
+      "catalogue_decision": "Include as a pathway only; do not estimate until applicant-specific evidence and operative rules are verified.",
+      "target_beneficiaries": "Eligible micro industrial/manufacturing enterprises making qualifying new investments in Karnataka.",
+      "enterprise_classification": {
+        "applicability": "required",
+        "values": ["Micro"],
+        "verification_status": "needs_review",
+        "note": "Workbook requires Udyam and investment/turnover evidence; policy-specific classification application is not fully extracted."
+      },
+      "activity_scope_status": "not_enumerated",
+      "summary": "Potential capital subsidy for eligible micro industrial enterprises making qualifying new fixed-asset investment in Karnataka.",
+      "official_scheme_url": "https://investkarnataka.co.in/wp-content/uploads/2026/04/Karnataka.pdf",
+      "application_url": null,
+      "application_url_status": "needs_review",
+      "source_ids": ["SRC-KA-OPERATIVE", "SRC-KA-POLICY", "SRC-UDYAM-CLASS"],
+      "benefit_ids": ["BEN-KA-MICRO-ZONE-RATES"],
+      "activity_ids": [],
+      "document_ids": ["DOC-KA-COMMON-FORMS"],
+      "application_step_ids": ["STEP-KA-DIC"],
+      "cautions": [
+        "Headline policy rates are not an entitlement or guaranteed payout.",
+        "The exact taluk/zone, eligible activity, asset category, investment timing, and operative guidelines must be checked before estimating any amount."
+      ],
+      "missing_information": [
+        "Activity exclusions, exact taluk-to-zone mapping, fixed-asset schedule, special-category evidence, investment timing, and the complete applicant checklist need clause-level review.",
+        "No official applicant submission URL or current incentive-claim workflow is confirmed in this record."
+      ]
+    },
+    {
+      "id": "KA-STATE-002",
+      "name": "Karnataka Industrial Policy 2025-30: Capital Subsidy for Small Enterprises",
+      "jurisdiction": "Karnataka, India",
+      "authority_id": "AUTH-KA-DIC",
+      "support_type": "capital_subsidy",
+      "visibility": "active",
+      "current_status": "Operative guidelines approved by Government letter dated 2026-04-10 are recorded; applicant-specific calculation and workflow remain under review.",
+      "catalogue_decision": "Include as a pathway only; do not estimate until applicant-specific evidence and operative rules are verified.",
+      "target_beneficiaries": "Eligible small industrial/manufacturing enterprises making qualifying new investments in Karnataka.",
+      "enterprise_classification": {
+        "applicability": "required",
+        "values": ["Small"],
+        "verification_status": "needs_review",
+        "note": "Workbook requires Udyam and investment/turnover evidence; policy-specific classification application is not fully extracted."
+      },
+      "activity_scope_status": "not_enumerated",
+      "summary": "Potential capital subsidy for eligible small industrial enterprises making qualifying new fixed-asset investment in Karnataka.",
+      "official_scheme_url": "https://investkarnataka.co.in/wp-content/uploads/2026/04/Karnataka.pdf",
+      "application_url": null,
+      "application_url_status": "needs_review",
+      "source_ids": ["SRC-KA-OPERATIVE", "SRC-KA-POLICY", "SRC-UDYAM-CLASS"],
+      "benefit_ids": ["BEN-KA-SMALL-ZONE-RATES"],
+      "activity_ids": [],
+      "document_ids": ["DOC-KA-COMMON-FORMS-SMALL"],
+      "application_step_ids": ["STEP-KA-DIC-SMALL"],
+      "cautions": [
+        "Headline policy rates are not an entitlement or guaranteed payout.",
+        "The exact taluk/zone, eligible activity, asset category, investment timing, and operative guidelines must be checked before estimating any amount."
+      ],
+      "missing_information": [
+        "Activity exclusions, exact taluk-to-zone mapping, fixed-asset schedule, special-category evidence, investment timing, and the complete applicant checklist need clause-level review.",
+        "No official applicant submission URL or current incentive-claim workflow is confirmed in this record."
+      ]
+    },
+    {
+      "id": "IN-CENTRAL-004",
+      "name": "MSME Innovative Scheme - IPR Component",
+      "jurisdiction": "India",
+      "authority_id": "AUTH-MSME",
+      "support_type": "ipr_reimbursement",
+      "visibility": "suppressed",
+      "current_status": "Official portal is accessible; current operational rules and application intake have not been fully revalidated.",
+      "catalogue_decision": "Research only; suppressed from live recommendations pending verification.",
+      "target_beneficiaries": "MSMEs with UAM/Udyam registration seeking eligible intellectual-property registration support.",
+      "enterprise_classification": {
+        "applicability": "required",
+        "values": ["Micro", "Small", "Medium"],
+        "verification_status": "needs_review",
+        "note": "Current applicability and claim conditions require verification."
+      },
+      "activity_scope_status": "not_reviewed",
+      "summary": "Potential IPR filing reimbursement and facilitation; current operational rules and intake are not fully verified.",
+      "official_scheme_url": "https://innovative.msme.gov.in/Home/AboutIpr",
+      "application_url": null,
+      "application_url_status": "needs_review",
+      "source_ids": ["SRC-IPR-ABOUT", "SRC-IPR-FAQ", "SRC-IPR-PORTAL"],
+      "benefit_ids": ["BEN-IPR-LIMITS"],
+      "activity_ids": [],
+      "document_ids": ["DOC-IPR-LIKELY"],
+      "application_step_ids": ["STEP-IPR-PORTAL"],
+      "cautions": ["Do not present published IPR limits as currently available reimbursement without confirming current guidelines, claim timing, and intake."],
+      "missing_information": [
+        "Current operational guidelines, eligible costs, reimbursement timing, complete document checklist, and intake status require review.",
+        "The official portal has form links, but their presence alone does not establish that new applications are currently being accepted."
+      ]
+    }
+  ],
+  "eligibility_rules": [
+    {
+      "id": "PMMY-R001",
+      "scheme_id": "IN-CENTRAL-001",
+      "label": "Income-generating eligible activity",
+      "condition_type": "boolean_true",
+      "required_profile_field": "income_generating",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "PMMY-R002",
+      "scheme_id": "IN-CENTRAL-001",
+      "label": "Tarun Plus prior Tarun repayment",
+      "condition_type": "conditional_boolean_true",
+      "required_profile_field": "prior_tarun_repaid",
+      "additional_profile_fields": ["loan_amount_lakh"],
+      "evaluation_status": "profile_dependent",
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": "Tarun Plus category; detailed paragraph locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": "2024-10-24",
+      "effective_to": null,
+      "parameters": {
+        "applies_when": {"field": "loan_amount_lakh", "operator": "gt", "value": 10}
+      },
+      "failure_explanation": "Tarun Plus requires successful repayment of an earlier Tarun loan."
+    },
+    {
+      "id": "PMMY-R003",
+      "scheme_id": "IN-CENTRAL-001",
+      "label": "Tarun Plus maximum loan amount",
+      "condition_type": "conditional_number_lte",
+      "required_profile_field": "loan_amount_lakh",
+      "additional_profile_fields": [],
+      "evaluation_status": "profile_dependent",
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": "Tarun Plus category; detailed paragraph locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": "2024-10-24",
+      "effective_to": null,
+      "parameters": {
+        "applies_when": {"field": "loan_amount_lakh", "operator": "gt", "value": 10},
+        "max_value": 20
+      },
+      "failure_explanation": "The recorded Tarun Plus loan band is capped at ₹20 lakh."
+    },
+    {
+      "id": "CGTMSE-R001",
+      "scheme_id": "IN-CENTRAL-002",
+      "label": "Micro or small enterprise",
+      "condition_type": "verified_enum_in",
+      "required_profile_field": "enterprise_size",
+      "additional_profile_fields": ["enterprise_size_verified"],
+      "evaluation_status": "profile_dependent",
+      "source_id": "SRC-CGTMSE-SCHEME",
+      "source_locator": "Eligible borrower definition; exact page locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {
+        "accepted_values": ["Micro", "Small"],
+        "verification_field": "enterprise_size_verified"
+      },
+      "failure_explanation": null
+    },
+    {
+      "id": "CGTMSE-R002",
+      "scheme_id": "IN-CENTRAL-002",
+      "label": "Participating lender and eligible credit facility",
+      "condition_type": "boolean_true",
+      "required_profile_field": "participating_lender",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-CGTMSE-PROCESS",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "ZED-R001",
+      "scheme_id": "IN-CENTRAL-003",
+      "label": "Manufacturing business",
+      "condition_type": "boolean_true",
+      "required_profile_field": "manufacturing",
+      "additional_profile_fields": [],
+      "evaluation_status": "profile_dependent",
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ question 4: Who can apply?",
+      "verification_status": "verified",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "ZED-R002",
+      "scheme_id": "IN-CENTRAL-003",
+      "label": "Valid Udyam registration",
+      "condition_type": "boolean_true",
+      "required_profile_field": "udyam",
+      "additional_profile_fields": [],
+      "evaluation_status": "profile_dependent",
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ question 4: Who can apply?",
+      "verification_status": "verified",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-MICRO-R001",
+      "scheme_id": "KA-STATE-001",
+      "label": "Enterprise classification",
+      "condition_type": "verified_enum_equals",
+      "required_profile_field": "enterprise_size",
+      "additional_profile_fields": ["enterprise_size_verified"],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "MSME capital subsidy chapter; exact page/paragraph not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {"expected_value": "Micro", "verification_field": "enterprise_size_verified"},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-MICRO-R002",
+      "scheme_id": "KA-STATE-001",
+      "label": "Karnataka location",
+      "condition_type": "location_is_karnataka",
+      "required_profile_field": "state",
+      "additional_profile_fields": [],
+      "evaluation_status": "profile_dependent",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "MSME capital subsidy chapter; exact page/paragraph not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-MICRO-R003",
+      "scheme_id": "KA-STATE-001",
+      "label": "Eligible industrial activity",
+      "condition_type": "boolean_true",
+      "required_profile_field": "industrial_activity",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Activity exclusions and eligibility; exact page/annexure locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-MICRO-R004",
+      "scheme_id": "KA-STATE-001",
+      "label": "Official taluk and policy zone confirmed",
+      "condition_type": "boolean_true",
+      "required_profile_field": "zone_confirmed",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Taluk/zone classification; exact page/table locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-MICRO-R005",
+      "scheme_id": "KA-STATE-001",
+      "label": "Qualifying new fixed-asset investment",
+      "condition_type": "boolean_true_or_stage_in",
+      "required_profile_field": "qualifying_new_assets",
+      "additional_profile_fields": ["investment_stage"],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Eligible investment and fixed assets; exact page/form locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {
+        "fallback_field": "investment_stage",
+        "fallback_values": ["Existing operations only", "No investment planned"]
+      },
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-MICRO-R006",
+      "scheme_id": "KA-STATE-001",
+      "label": "Investment timing and operative guideline conditions verified",
+      "condition_type": "boolean_true",
+      "required_profile_field": "guidelines_verified",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Investment timing/operative conditions; exact page/paragraph not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-SMALL-R001",
+      "scheme_id": "KA-STATE-002",
+      "label": "Enterprise classification",
+      "condition_type": "verified_enum_equals",
+      "required_profile_field": "enterprise_size",
+      "additional_profile_fields": ["enterprise_size_verified"],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "MSME capital subsidy chapter; exact page/paragraph not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {"expected_value": "Small", "verification_field": "enterprise_size_verified"},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-SMALL-R002",
+      "scheme_id": "KA-STATE-002",
+      "label": "Karnataka location",
+      "condition_type": "location_is_karnataka",
+      "required_profile_field": "state",
+      "additional_profile_fields": [],
+      "evaluation_status": "profile_dependent",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "MSME capital subsidy chapter; exact page/paragraph not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-SMALL-R003",
+      "scheme_id": "KA-STATE-002",
+      "label": "Eligible industrial activity",
+      "condition_type": "boolean_true",
+      "required_profile_field": "industrial_activity",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Activity exclusions and eligibility; exact page/annexure locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-SMALL-R004",
+      "scheme_id": "KA-STATE-002",
+      "label": "Official taluk and policy zone confirmed",
+      "condition_type": "boolean_true",
+      "required_profile_field": "zone_confirmed",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Taluk/zone classification; exact page/table locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-SMALL-R005",
+      "scheme_id": "KA-STATE-002",
+      "label": "Qualifying new fixed-asset investment",
+      "condition_type": "boolean_true_or_stage_in",
+      "required_profile_field": "qualifying_new_assets",
+      "additional_profile_fields": ["investment_stage"],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Eligible investment and fixed assets; exact page/form locator not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {
+        "fallback_field": "investment_stage",
+        "fallback_values": ["Existing operations only", "No investment planned"]
+      },
+      "failure_explanation": null
+    },
+    {
+      "id": "KA-SMALL-R006",
+      "scheme_id": "KA-STATE-002",
+      "label": "Investment timing and operative guideline conditions verified",
+      "condition_type": "boolean_true",
+      "required_profile_field": "guidelines_verified",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Investment timing/operative conditions; exact page/paragraph not recorded.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "IPR-R001",
+      "scheme_id": "IN-CENTRAL-004",
+      "label": "UAM or Udyam registration",
+      "condition_type": "boolean_true",
+      "required_profile_field": "udyam",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-IPR-ABOUT",
+      "source_locator": "Eligibility/applicability section; current claim process not verified.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    },
+    {
+      "id": "IPR-R002",
+      "scheme_id": "IN-CENTRAL-004",
+      "label": "Eligible IPR type and registration/reimbursement stage",
+      "condition_type": "manual_review",
+      "required_profile_field": "ip_type",
+      "additional_profile_fields": [],
+      "evaluation_status": "manual_review",
+      "source_id": "SRC-IPR-ABOUT",
+      "source_locator": "Nature of assistance and IPR reimbursement section; current claim timing not verified.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "parameters": {},
+      "failure_explanation": null
+    }
+  ],
+  "benefits": [
+    {
+      "id": "BEN-PMMY-BANDS",
+      "scheme_id": "IN-CENTRAL-001",
+      "name": "PMMY loan categories",
+      "benefit_type": "tiered_loan",
+      "display_text": "Shishu: up to ₹50,000; Kishor: above ₹50,000 to ₹5 lakh; Tarun: above ₹5 lakh to ₹10 lakh; Tarun Plus: above ₹10 lakh to ₹20 lakh, subject to successful repayment of an earlier Tarun loan.",
+      "terms": [
+        {"label": "Shishu", "amount_max": 50000, "amount_max_inclusive": true, "currency": "INR"},
+        {"label": "Kishor", "amount_min": 50000, "amount_min_inclusive": false, "amount_max": 500000, "amount_max_inclusive": true, "currency": "INR"},
+        {"label": "Tarun", "amount_min": 500000, "amount_min_inclusive": false, "amount_max": 1000000, "amount_max_inclusive": true, "currency": "INR"},
+        {"label": "Tarun Plus", "amount_min": 1000000, "amount_min_inclusive": false, "amount_max": 2000000, "amount_max_inclusive": true, "currency": "INR", "unknown_fields": ["Lender-specific pricing and sanction terms"]}
+      ],
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "uncertainty_note": "Categories are recorded in the source workbook and official sources; lender terms are not part of this benefit schedule."
+    },
+    {
+      "id": "BEN-CGTMSE-GUARANTEE",
+      "scheme_id": "IN-CENTRAL-002",
+      "name": "Guarantee cover for eligible credit facilities",
+      "benefit_type": "credit_guarantee",
+      "display_text": "Guarantee cover for eligible credit facilities. Limits, coverage, fees and lender participation must be confirmed with the lender under current rules.",
+      "terms": [
+        {"label": "Current lender/category-specific guarantee terms", "unknown_fields": ["Current applicable cap", "Coverage percentage", "Applicable fee", "Facility-specific conditions"]}
+      ],
+      "source_id": "SRC-CGTMSE-SCHEME",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "uncertainty_note": "No universal maximum is represented; the 2025 scheme document and later circular applicability require review."
+    },
+    {
+      "id": "BEN-ZED-BASE",
+      "scheme_id": "IN-CENTRAL-003",
+      "name": "Certification cost subsidy",
+      "benefit_type": "certification_subsidy",
+      "display_text": "Published certification-cost subsidy: Micro 80%, Small 60%, Medium 50%.",
+      "terms": [
+        {"label": "Micro", "enterprise_classification": "Micro", "rate_percent": 80, "rate_basis": "certification cost"},
+        {"label": "Small", "enterprise_classification": "Small", "rate_percent": 60, "rate_basis": "certification cost"},
+        {"label": "Medium", "enterprise_classification": "Medium", "rate_percent": 50, "rate_basis": "certification cost"}
+      ],
+      "source_id": "SRC-ZED-SUBSIDY",
+      "source_locator": "Subsidy on Cost of Certification; base subsidy structure.",
+      "verification_status": "verified",
+      "effective_from": null,
+      "effective_to": null,
+      "uncertainty_note": "Do not calculate applicant-specific support without current level cost, additional-subsidy eligibility, and cap/stacking review."
+    },
+    {
+      "id": "BEN-ZED-ADDITIONAL",
+      "scheme_id": "IN-CENTRAL-003",
+      "name": "Additional certification support",
+      "benefit_type": "additional_certification_subsidy",
+      "display_text": "The official subsidy page also describes 100% subsidy for women-owned MSMEs and specified additional support for qualifying categories, locations, and programme memberships.",
+      "terms": [
+        {"label": "Women-owned MSMEs", "rate_percent": 100, "rate_basis": "certification cost"},
+        {"label": "Specified SC/ST ownership or location categories", "rate_percent": 10, "rate_basis": "additional certification subsidy"},
+        {"label": "SFURTI or MSE-CDP participation", "rate_percent": 5, "rate_basis": "additional certification subsidy"}
+      ],
+      "source_id": "SRC-ZED-SUBSIDY",
+      "source_locator": "Additional Subsidy section.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "uncertainty_note": "Conditions and stacking are not encoded; this summary is not a calculation or entitlement."
+    },
+    {
+      "id": "BEN-ZED-JOINING-REWARD",
+      "scheme_id": "IN-CENTRAL-003",
+      "name": "Limited-purpose joining reward",
+      "benefit_type": "fixed_reward",
+      "display_text": "The official subsidy page describes a one-time ₹10,000 joining reward for a defined use, valid for one year after taking the ZED Pledge.",
+      "terms": [
+        {"label": "Joining reward", "amount_max": 10000, "amount_max_inclusive": true, "currency": "INR"}
+      ],
+      "source_id": "SRC-ZED-SUBSIDY",
+      "source_locator": "Limited-purpose joining reward section.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "uncertainty_note": "Use restrictions and timing must be checked against current guidelines; not included in an eligibility calculation."
+    },
+    {
+      "id": "BEN-KA-MICRO-ZONE-RATES",
+      "scheme_id": "KA-STATE-001",
+      "name": "Zone/category capital subsidy rates copied from scheme master",
+      "benefit_type": "capital_subsidy",
+      "display_text": "Policy headline rates vary by official zone and special-category status. Do not estimate without operative-rule checks.",
+      "terms": [
+        {"label": "Zone 1 general", "zone": "Zone 1", "rate_percent": 30, "rate_basis": "VFA", "cap_amount": 3000000, "currency": "INR"},
+        {"label": "Zone 2 general", "zone": "Zone 2", "rate_percent": 25, "rate_basis": "VFA", "cap_amount": 2500000, "currency": "INR"},
+        {"label": "Zone 3 general", "zone": "Zone 3", "rate_percent": 10, "rate_basis": "VFA", "cap_amount": 1000000, "currency": "INR", "unknown_fields": ["Zone 3 geography requires official taluk mapping"]},
+        {"label": "Zone 1 special category", "zone": "Zone 1", "category": "Special category", "rate_percent": 35, "rate_basis": "VFA", "cap_amount": 3500000, "currency": "INR"},
+        {"label": "Zone 2 special category", "zone": "Zone 2", "category": "Special category", "rate_percent": 30, "rate_basis": "VFA", "cap_amount": 3000000, "currency": "INR"},
+        {"label": "Zone 3 special category", "zone": "Zone 3", "category": "Special category", "rate_percent": 15, "rate_basis": "VFA", "cap_amount": 1500000, "currency": "INR", "unknown_fields": ["Zone 3 geography requires official taluk mapping"]}
+      ],
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "uncertainty_note": "Terms are migrated from the workbook. Exact source clauses, VFA treatment, geography, category definitions, and effective period are not yet mapped."
+    },
+    {
+      "id": "BEN-KA-SMALL-ZONE-RATES",
+      "scheme_id": "KA-STATE-002",
+      "name": "Zone/category capital subsidy rates copied from scheme master",
+      "benefit_type": "capital_subsidy",
+      "display_text": "Policy headline rates vary by official zone and special-category status. Do not estimate without operative-rule checks.",
+      "terms": [
+        {"label": "Zone 1 general", "zone": "Zone 1", "rate_percent": 25, "rate_basis": "VFA", "cap_amount": 20000000, "currency": "INR"},
+        {"label": "Zone 2 general", "zone": "Zone 2", "rate_percent": 20, "rate_basis": "VFA", "cap_amount": 15000000, "currency": "INR"},
+        {"label": "Zone 3 general", "zone": "Zone 3", "rate_percent": 10, "rate_basis": "VFA", "cap_amount": 5000000, "currency": "INR", "unknown_fields": ["Zone 3 geography requires official taluk mapping"]},
+        {"label": "Zone 1 special category", "zone": "Zone 1", "category": "Special category", "rate_percent": 30, "rate_basis": "VFA", "cap_amount": 22500000, "currency": "INR"},
+        {"label": "Zone 2 special category", "zone": "Zone 2", "category": "Special category", "rate_percent": 25, "rate_basis": "VFA", "cap_amount": 17500000, "currency": "INR"},
+        {"label": "Zone 3 special category", "zone": "Zone 3", "category": "Special category", "rate_percent": 15, "rate_basis": "VFA", "cap_amount": 7500000, "currency": "INR", "unknown_fields": ["Zone 3 geography requires official taluk mapping"]}
+      ],
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "uncertainty_note": "Terms are migrated from the workbook. Exact source clauses, VFA treatment, geography, category definitions, and effective period are not yet mapped."
+    },
+    {
+      "id": "BEN-IPR-LIMITS",
+      "scheme_id": "IN-CENTRAL-004",
+      "name": "Published IPR reimbursement limits",
+      "benefit_type": "ipr_reimbursement",
+      "display_text": "Published portal figures: foreign patent up to ₹5 lakh; domestic patent up to ₹1 lakh; GI up to ₹2 lakh; design up to ₹15,000; trademark up to ₹10,000.",
+      "terms": [
+        {"label": "Foreign patent", "cap_amount": 500000, "currency": "INR"},
+        {"label": "Domestic patent", "cap_amount": 100000, "currency": "INR"},
+        {"label": "GI registration", "cap_amount": 200000, "currency": "INR"},
+        {"label": "Design registration", "cap_amount": 15000, "currency": "INR"},
+        {"label": "Trademark", "cap_amount": 10000, "currency": "INR"}
+      ],
+      "source_id": "SRC-IPR-ABOUT",
+      "source_locator": "Nature of Assistance; IPR reimbursement table.",
+      "verification_status": "needs_review",
+      "effective_from": null,
+      "effective_to": null,
+      "uncertainty_note": "Numbers are preserved from the workbook and official IPR page; current eligibility, reimbursement costs, timing, and intake are not verified."
+    }
+  ],
+  "activities": [
+    {
+      "id": "ACT-PMMY-MANUFACTURING",
+      "scheme_id": "IN-CENTRAL-001",
+      "activity_name": "Manufacturing",
+      "inclusion": true,
+      "classification_code": null,
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "note": "Eligible sector wording is carried from the scheme workbook; specific activity exclusions are not enumerated."
+    },
+    {
+      "id": "ACT-PMMY-TRADING",
+      "scheme_id": "IN-CENTRAL-001",
+      "activity_name": "Trading",
+      "inclusion": true,
+      "classification_code": null,
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "note": "Eligible sector wording is carried from the scheme workbook; specific activity exclusions are not enumerated."
+    },
+    {
+      "id": "ACT-PMMY-SERVICES",
+      "scheme_id": "IN-CENTRAL-001",
+      "activity_name": "Services",
+      "inclusion": true,
+      "classification_code": null,
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "note": "Eligible sector wording is carried from the scheme workbook; specific activity exclusions are not enumerated."
+    },
+    {
+      "id": "ACT-PMMY-AGRI-ALLIED",
+      "scheme_id": "IN-CENTRAL-001",
+      "activity_name": "Eligible agriculture-allied activities",
+      "inclusion": true,
+      "classification_code": null,
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "verification_status": "needs_review",
+      "note": "Exact included activities and exclusions are not enumerated in this migrated record."
+    },
+    {
+      "id": "ACT-ZED-MANUFACTURING",
+      "scheme_id": "IN-CENTRAL-003",
+      "activity_name": "Manufacturing sector",
+      "inclusion": true,
+      "classification_code": null,
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ questions 4, 14 and 21.",
+      "verification_status": "verified",
+      "note": "The official FAQ says the current scheme is for manufacturing MSMEs."
+    },
+    {
+      "id": "ACT-ZED-SERVICES",
+      "scheme_id": "IN-CENTRAL-003",
+      "activity_name": "Service sector",
+      "inclusion": false,
+      "classification_code": null,
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ question 21.",
+      "verification_status": "verified",
+      "note": "The FAQ says the current scheme is designed for manufacturing MSMEs and a service-sector model is in progress."
+    }
+  ],
+  "documents": [
+    {
+      "id": "DOC-PMMY-LENDER",
+      "scheme_id": "IN-CENTRAL-001",
+      "name": "Lender-specific KYC, business and financial documents",
+      "requirement_status": "lender_specific",
+      "description": "No single universal document checklist was confirmed in the reviewed scheme source.",
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "DOC-CGTMSE-LENDER",
+      "scheme_id": "IN-CENTRAL-002",
+      "name": "Lender-specific loan application documents",
+      "requirement_status": "lender_specific",
+      "description": "No universal borrower checklist was confirmed in reviewed CGTMSE material.",
+      "source_id": "SRC-CGTMSE-PROCESS",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "DOC-ZED-UDYAM",
+      "scheme_id": "IN-CENTRAL-003",
+      "name": "Udyam registration number and associated mobile number",
+      "requirement_status": "required",
+      "description": "The official FAQ describes these for portal validation before taking the ZED Pledge.",
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ question 5: How to apply?",
+      "verification_status": "verified"
+    },
+    {
+      "id": "DOC-ZED-UNDERTAKING",
+      "scheme_id": "IN-CENTRAL-003",
+      "name": "MSME undertaking",
+      "requirement_status": "required",
+      "description": "The certification process page states every MSME must submit an Undertaking.",
+      "source_id": "SRC-ZED-CERT-PROCESS",
+      "source_locator": "Certification Process, item b.",
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "DOC-KA-COMMON-FORMS",
+      "scheme_id": "KA-STATE-001",
+      "name": "Common application forms and supporting schedules",
+      "requirement_status": "unknown",
+      "description": "The operative-guidelines workbook entry notes common forms and schedules; the exact checklist per applicant/activity has not been extracted.",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "DOC-KA-COMMON-FORMS-SMALL",
+      "scheme_id": "KA-STATE-002",
+      "name": "Common application forms and supporting schedules",
+      "requirement_status": "unknown",
+      "description": "The operative-guidelines workbook entry notes common forms and schedules; the exact checklist per applicant/activity has not been extracted.",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "DOC-IPR-LIKELY",
+      "scheme_id": "IN-CENTRAL-004",
+      "name": "IP application/registration evidence and UAM/Udyam details",
+      "requirement_status": "likely",
+      "description": "These are described as likely relevant in the source workbook; the complete current checklist is not verified.",
+      "source_id": "SRC-IPR-FAQ",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    }
+  ],
+  "application_steps": [
+    {
+      "id": "STEP-PMMY-LENDER",
+      "scheme_id": "IN-CENTRAL-001",
+      "order": 1,
+      "description": "Apply through a participating bank, NBFC, or MFI; confirm its current channel and terms.",
+      "url": null,
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "STEP-CGTMSE-BORROWER",
+      "scheme_id": "IN-CENTRAL-002",
+      "order": 1,
+      "description": "Approach a CGTMSE Member Lending Institution for eligible credit.",
+      "url": null,
+      "source_id": "SRC-CGTMSE-PROCESS",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "STEP-CGTMSE-LENDER",
+      "scheme_id": "IN-CENTRAL-002",
+      "order": 2,
+      "description": "The lender sanctions credit and decides whether to lodge a guarantee application.",
+      "url": null,
+      "source_id": "SRC-CGTMSE-PROCESS",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "STEP-ZED-REGISTRATION",
+      "scheme_id": "IN-CENTRAL-003",
+      "order": 1,
+      "description": "Use the official ZED portal and validate the Udyam registration number and associated mobile number.",
+      "url": "https://zed.msme.gov.in/",
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ question 5: How to apply?",
+      "verification_status": "verified"
+    },
+    {
+      "id": "STEP-ZED-PLEDGE",
+      "scheme_id": "IN-CENTRAL-003",
+      "order": 2,
+      "description": "Read and take the ZED Pledge.",
+      "url": "https://zed.msme.gov.in/",
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ question 5: How to apply?",
+      "verification_status": "verified"
+    },
+    {
+      "id": "STEP-ZED-CERTIFICATION",
+      "scheme_id": "IN-CENTRAL-003",
+      "order": 3,
+      "description": "Apply online for a certification level and meet that level's requirements; assessment agencies issue the certificate based on their findings.",
+      "url": "https://zed.msme.gov.in/",
+      "source_id": "SRC-ZED-CERT-PROCESS",
+      "source_locator": "Certification Process, items a-d.",
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "STEP-KA-DIC",
+      "scheme_id": "KA-STATE-001",
+      "order": 1,
+      "description": "Confirm the current Department of Industries and Commerce / District Industries Centre route and checklist before applying.",
+      "url": null,
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "STEP-KA-DIC-SMALL",
+      "scheme_id": "KA-STATE-002",
+      "order": 1,
+      "description": "Confirm the current Department of Industries and Commerce / District Industries Centre route and checklist before applying.",
+      "url": null,
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    },
+    {
+      "id": "STEP-IPR-PORTAL",
+      "scheme_id": "IN-CENTRAL-004",
+      "order": 1,
+      "description": "The official IPR portal lists separate links for patent, GI, trademark, and design reimbursement forms; confirm current intake and rules before relying on them.",
+      "url": "https://innovative.msme.gov.in/Home/IprIndex",
+      "source_id": "SRC-IPR-PORTAL",
+      "source_locator": null,
+      "verification_status": "needs_review"
+    }
+  ],
+  "sources": [
+    {
+      "id": "SRC-PMMY-DFS",
+      "publisher": "Department of Financial Services, Ministry of Finance, Government of India",
+      "title": "Pradhan Mantri MUDRA Yojana scheme page",
+      "official_url": "https://www.financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy",
+      "publication_or_update_date": "2026-02-05",
+      "checked_at": "2026-12-26",
+      "relevant_section": null,
+      "reviewer": null,
+      "verification_status": "verified",
+      "source_note": "Official scheme URL and categories are recorded in the workbook; exact rule paragraphs are not captured."
+    },
+    {
+      "id": "SRC-PMMY-PIB",
+      "publisher": "Press Information Bureau, Government of India",
+      "title": "PMMY official press release dated 14 March 2026",
+      "official_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2240159&lang=2&reg=48",
+      "publication_or_update_date": "2026-03-14",
+      "checked_at": "2026-12-26",
+      "relevant_section": null,
+      "reviewer": null,
+      "verification_status": "verified",
+      "source_note": "Workbook uses this release as recent evidence of continued operation and loan categories."
+    },
+    {
+      "id": "SRC-CGTMSE-SCHEME",
+      "publisher": "Credit Guarantee Fund Trust for Micro and Small Enterprises",
+      "title": "Credit Guarantee Scheme for Micro and Small Enterprises, updated 1 January 2025",
+      "official_url": "https://www.cgtmse.in/Default/ViewFile/?id=1736356443701_CGTMSE+-+Scheme+Document+CGS+I_updated+as+on+Jan+01+2025.pdf&path=Page",
+      "publication_or_update_date": "2025-01-01",
+      "checked_at": "2026-12-26",
+      "relevant_section": null,
+      "reviewer": null,
+      "verification_status": "needs_review",
+      "source_note": "Official source; review later circulars before describing current terms."
+    },
+    {
+      "id": "SRC-CGTMSE-PROCESS",
+      "publisher": "Credit Guarantee Fund Trust for Micro and Small Enterprises",
+      "title": "Credit Guarantee Coverage Process for MSEs",
+      "official_url": "https://www.cgtmse.in/Default/ViewFile/?id=1749476328671_Credit+Guarantee+Coverage+Process+for+MSEs.pdf&path=Page",
+      "publication_or_update_date": null,
+      "checked_at": "2026-12-26",
+      "relevant_section": null,
+      "reviewer": null,
+      "verification_status": "needs_review",
+      "source_note": "Workbook says the borrower approaches an MLI and lender lodges the guarantee application; document date and exact section are not recorded."
+    },
+    {
+      "id": "SRC-ZED-FAQ",
+      "publisher": "Ministry of Micro, Small and Medium Enterprises, Government of India",
+      "title": "MSME Sustainable (ZED) Certification FAQs",
+      "official_url": "https://zed.msme.gov.in/faqs",
+      "publication_or_update_date": null,
+      "checked_at": "2026-12-26",
+      "relevant_section": "Questions 4, 5, 14, 21 and 24 are individually cited by migrated claims.",
+      "reviewer": null,
+      "verification_status": "verified",
+      "source_note": "Official FAQ directly covers manufacturing MSMEs with Udyam, application, sector scope and base subsidy."
+    },
+    {
+      "id": "SRC-ZED-SUBSIDY",
+      "publisher": "Ministry of Micro, Small and Medium Enterprises, Government of India",
+      "title": "Subsidy on Cost of Certification",
+      "official_url": "https://zed.msme.gov.in/subsidy-on-cost-of-certification",
+      "publication_or_update_date": "2026-11-05",
+      "checked_at": "2026-12-26",
+      "relevant_section": "Base subsidy structure, Additional Subsidy, and limited-purpose joining reward.",
+      "reviewer": null,
+      "verification_status": "verified",
+      "source_note": "Official page reports last updated 5 November 2026. Stacking and applicant-specific eligibility remain unreviewed."
+    },
+    {
+      "id": "SRC-ZED-CERT-PROCESS",
+      "publisher": "Ministry of Micro, Small and Medium Enterprises, Government of India",
+      "title": "ZED Certification Process",
+      "official_url": "https://zed.msme.gov.in/certification-process",
+      "publication_or_update_date": "2022-04-27",
+      "checked_at": "2026-12-26",
+      "relevant_section": "Certification Process items a-d.",
+      "reviewer": null,
+      "verification_status": "stale",
+      "source_note": "Official page explicitly reports last updated 27 April 2022; use current guidelines and addenda as well."
+    },
+    {
+      "id": "SRC-ZED-DOCUMENTS",
+      "publisher": "Ministry of Micro, Small and Medium Enterprises, Government of India",
+      "title": "ZED Documents and Guidelines index",
+      "official_url": "https://zed.msme.gov.in/documents",
+      "publication_or_update_date": "2026-11-05",
+      "checked_at": "2026-12-29",
+      "relevant_section": "Guidelines and ZED Certification manuals.",
+      "reviewer": null,
+      "verification_status": "verified",
+      "source_note": "Official index links the guideline book, a 2024 addendum and later user manuals; index page reports last updated 5 November 2026."
+    },
+    {
+      "id": "SRC-IPR-ABOUT",
+      "publisher": "Ministry of Micro, Small and Medium Enterprises, Government of India",
+      "title": "MSME Innovative Scheme: Intellectual Property Rights component",
+      "official_url": "https://innovative.msme.gov.in/Home/AboutIpr",
+      "publication_or_update_date": null,
+      "checked_at": "2026-12-26",
+      "relevant_section": "Nature of Assistance and Eligibility/Applicability.",
+      "reviewer": null,
+      "verification_status": "needs_review",
+      "source_note": "Official page provides published limits and UAM/Udyam applicability but no clear update date in the retrieved content."
+    },
+    {
+      "id": "SRC-IPR-FAQ",
+      "publisher": "Ministry of Micro, Small and Medium Enterprises, Government of India",
+      "title": "MSME Innovative Scheme IPR FAQ",
+      "official_url": "https://innovative.msme.gov.in/Documents/MSME_InnovativeFAQ.pdf",
+      "publication_or_update_date": null,
+      "checked_at": "2026-12-26",
+      "relevant_section": null,
+      "reviewer": null,
+      "verification_status": "stale",
+      "source_note": "Workbook describes the FAQ as older (2022-era); exact publication date is not recorded."
+    },
+    {
+      "id": "SRC-IPR-PORTAL",
+      "publisher": "Ministry of Micro, Small and Medium Enterprises, Government of India",
+      "title": "MSME Innovative IPR portal and application links",
+      "official_url": "https://innovative.msme.gov.in/Home/IprIndex",
+      "publication_or_update_date": null,
+      "checked_at": "2026-12-29",
+      "relevant_section": "Patent, GI, trademark and design reimbursement links.",
+      "reviewer": null,
+      "verification_status": "needs_review",
+      "source_note": "Portal links were visible during audit; that alone does not verify current intake or reimbursement rules."
+    },
+    {
+      "id": "SRC-KA-OPERATIVE",
+      "publisher": "Government of Karnataka, Department of Industries and Commerce",
+      "title": "Industrial Policy 2025-30 Operative Guidelines: Package of Incentives and Concessions",
+      "official_url": "https://investkarnataka.co.in/wp-content/uploads/2026/04/Karnataka.pdf",
+      "publication_or_update_date": "2026-04-10",
+      "checked_at": "2026-12-26",
+      "relevant_section": "MSME capital subsidy chapter, annexures and forms; exact page references are not captured.",
+      "reviewer": null,
+      "verification_status": "needs_review",
+      "source_note": "Workbook states these guidelines were approved by Government letter dated 10 April 2026. Rule-by-rule page references and later amendments need review."
+    },
+    {
+      "id": "SRC-KA-POLICY",
+      "publisher": "Government of Karnataka, Department of Industries and Commerce",
+      "title": "Karnataka Industrial Policy 2025-30",
+      "official_url": "https://investkarnataka.co.in/wp-content/uploads/2025/02/IndustrialPolicy2025_PrintPagesSingle_.pdf",
+      "publication_or_update_date": null,
+      "checked_at": "2026-12-26",
+      "relevant_section": "Policy-level incentive rates and framework; exact page references are not captured.",
+      "reviewer": null,
+      "verification_status": "needs_review",
+      "source_note": "Use with operative guidelines and annexures; exact publication day and clause mapping are not recorded."
+    },
+    {
+      "id": "SRC-UDYAM-CLASS",
+      "publisher": "Ministry of Micro, Small and Medium Enterprises, Government of India",
+      "title": "Udyam Registration: Important to Know",
+      "official_url": "https://www.udyamregistration.gov.in/Important.aspx",
+      "publication_or_update_date": null,
+      "checked_at": "2026-12-26",
+      "relevant_section": "MSME thresholds effective 1 April 2025.",
+      "reviewer": null,
+      "verification_status": "needs_review",
+      "source_note": "Workbook records thresholds effective 1 April 2025; no direct link to applicant-specific classification evidence is stored."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "EVID-PMMY-R001",
+      "claim_type": "eligibility_rule",
+      "claim_id": "PMMY-R001",
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": null,
+      "claim_text": "PMMY checks whether the business activity is eligible and income-generating.",
+      "verification_status": "needs_review",
+      "review_note": "Scheme-level source is recorded; exact activity exclusions and rule locator are not."
+    },
+    {
+      "id": "EVID-PMMY-R002",
+      "claim_type": "eligibility_rule",
+      "claim_id": "PMMY-R002",
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": "Tarun Plus category; detailed paragraph locator not recorded.",
+      "claim_text": "Tarun Plus requires successful repayment of an earlier Tarun loan when the requested loan exceeds ₹10 lakh.",
+      "verification_status": "needs_review",
+      "review_note": "Exact locator and effective-window review are still required."
+    },
+    {
+      "id": "EVID-PMMY-R003",
+      "claim_type": "eligibility_rule",
+      "claim_id": "PMMY-R003",
+      "source_id": "SRC-PMMY-DFS",
+      "source_locator": "Tarun Plus category; detailed paragraph locator not recorded.",
+      "claim_text": "The recorded Tarun Plus loan band is above ₹10 lakh and up to ₹20 lakh.",
+      "verification_status": "needs_review",
+      "review_note": "The exact official paragraph locator remains to be recorded."
+    },
+    {
+      "id": "EVID-CGTMSE-R001",
+      "claim_type": "eligibility_rule",
+      "claim_id": "CGTMSE-R001",
+      "source_id": "SRC-CGTMSE-SCHEME",
+      "source_locator": "Eligible borrower definition; exact page locator not recorded.",
+      "claim_text": "Borrower is a Micro or Small Enterprise.",
+      "verification_status": "needs_review",
+      "review_note": "Review current scheme document and later circulars."
+    },
+    {
+      "id": "EVID-CGTMSE-R002",
+      "claim_type": "eligibility_rule",
+      "claim_id": "CGTMSE-R002",
+      "source_id": "SRC-CGTMSE-PROCESS",
+      "source_locator": null,
+      "claim_text": "Credit route uses a participating Member Lending Institution; applicant identification is only an intake proxy.",
+      "verification_status": "needs_review",
+      "review_note": "Live MLI membership and facility eligibility are not machine-verified."
+    },
+    {
+      "id": "EVID-ZED-R001",
+      "claim_type": "eligibility_rule",
+      "claim_id": "ZED-R001",
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ question 4: Who can apply?",
+      "claim_text": "All manufacturing-sector MSMEs registered with Udyam are eligible to participate in the ZED scheme.",
+      "verification_status": "verified",
+      "review_note": "This is the high-level portal statement; individual certification requirements still apply."
+    },
+    {
+      "id": "EVID-ZED-R002",
+      "claim_type": "eligibility_rule",
+      "claim_id": "ZED-R002",
+      "source_id": "SRC-ZED-FAQ",
+      "source_locator": "FAQ question 4: Who can apply?",
+      "claim_text": "Valid Udyam registration is required for participation.",
+      "verification_status": "verified",
+      "review_note": "Portal validation and certification-level requirements remain separate process conditions."
+    },
+    {
+      "id": "EVID-KA-MICRO-R001",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-MICRO-R001",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "MSME capital subsidy chapter; exact page locator not recorded.",
+      "claim_text": "Enterprise class must be Micro under applicable classification and policy conditions.",
+      "verification_status": "needs_review",
+      "review_note": "Classification definition and applicable evidence must be mapped to an exact clause."
+    },
+    {
+      "id": "EVID-KA-MICRO-R002",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-MICRO-R002",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "MSME capital subsidy chapter; exact page locator not recorded.",
+      "claim_text": "Unit must be located in Karnataka.",
+      "verification_status": "needs_review",
+      "review_note": "This is an encoded jurisdiction check; do not infer zone from a place name."
+    },
+    {
+      "id": "EVID-KA-MICRO-R003",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-MICRO-R003",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Activity exclusions and eligibility; exact page/annexure locator not recorded.",
+      "claim_text": "Industrial activity must be eligible and not excluded.",
+      "verification_status": "needs_review",
+      "review_note": "Annexure exclusions and activity taxonomy have not been extracted."
+    },
+    {
+      "id": "EVID-KA-MICRO-R004",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-MICRO-R004",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Taluk/zone classification; exact page/table locator not recorded.",
+      "claim_text": "Exact official taluk-to-zone classification must be confirmed.",
+      "verification_status": "needs_review",
+      "review_note": "No zone is inferred; official mapping table and unit address must be checked."
+    },
+    {
+      "id": "EVID-KA-MICRO-R005",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-MICRO-R005",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Eligible investment and fixed assets; exact page/form locator not recorded.",
+      "claim_text": "Qualifying new fixed-asset investment or eligible additional investment is required.",
+      "verification_status": "needs_review",
+      "review_note": "Asset categories, dates, VFA treatment and expansion rules need clause-level verification."
+    },
+    {
+      "id": "EVID-KA-MICRO-R006",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-MICRO-R006",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Investment timing/operative conditions; exact page locator not recorded.",
+      "claim_text": "Investment timing and operative guideline conditions must be verified.",
+      "verification_status": "needs_review",
+      "review_note": "The active profile has a confirmation flag, not an investment date."
+    },
+    {
+      "id": "EVID-KA-SMALL-R001",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-SMALL-R001",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "MSME capital subsidy chapter; exact page locator not recorded.",
+      "claim_text": "Enterprise class must be Small under applicable classification and policy conditions.",
+      "verification_status": "needs_review",
+      "review_note": "Classification definition and applicable evidence must be mapped to an exact clause."
+    },
+    {
+      "id": "EVID-KA-SMALL-R002",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-SMALL-R002",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "MSME capital subsidy chapter; exact page locator not recorded.",
+      "claim_text": "Unit must be located in Karnataka.",
+      "verification_status": "needs_review",
+      "review_note": "This is an encoded jurisdiction check; do not infer zone from a place name."
+    },
+    {
+      "id": "EVID-KA-SMALL-R003",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-SMALL-R003",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Activity exclusions and eligibility; exact page/annexure locator not recorded.",
+      "claim_text": "Industrial activity must be eligible and not excluded.",
+      "verification_status": "needs_review",
+      "review_note": "Annexure exclusions and activity taxonomy have not been extracted."
+    },
+    {
+      "id": "EVID-KA-SMALL-R004",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-SMALL-R004",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Taluk/zone classification; exact page/table locator not recorded.",
+      "claim_text": "Exact official taluk-to-zone classification must be confirmed.",
+      "verification_status": "needs_review",
+      "review_note": "No zone is inferred; official mapping table and unit address must be checked."
+    },
+    {
+      "id": "EVID-KA-SMALL-R005",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-SMALL-R005",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Eligible investment and fixed assets; exact page/form locator not recorded.",
+      "claim_text": "Qualifying new fixed-asset investment or eligible additional investment is required.",
+      "verification_status": "needs_review",
+      "review_note": "Asset categories, dates, VFA treatment and expansion rules need clause-level verification."
+    },
+    {
+      "id": "EVID-KA-SMALL-R006",
+      "claim_type": "eligibility_rule",
+      "claim_id": "KA-SMALL-R006",
+      "source_id": "SRC-KA-OPERATIVE",
+      "source_locator": "Investment timing/operative conditions; exact page locator not recorded.",
+      "claim_text": "Investment timing and operative guideline conditions must be verified.",
+      "verification_status": "needs_review",
+      "review_note": "The active profile has a confirmation flag, not an investment date."
+    },
+    {
+      "id": "EVID-IPR-R001",
+      "claim_type": "eligibility_rule",
+      "claim_id": "IPR-R001",
+      "source_id": "SRC-IPR-ABOUT",
+      "source_locator": "Eligibility/Applicability; current operational conditions not recorded.",
+      "claim_text": "The IPR component page states applicability for MSMEs with UAM/Udyam registration.",
+      "verification_status": "needs_review",
+      "review_note": "Current operation and claim conditions remain unverified."
+    },
+    {
+      "id": "EVID-IPR-R002",
+      "claim_type": "eligibility_rule",
+      "claim_id": "IPR-R002",
+      "source_id": "SRC-IPR-ABOUT",
+      "source_locator": "Nature of Assistance; current claim timing not recorded.",
+      "claim_text": "Patent, GI, design and trademark reimbursement rules depend on the current IPR component guidelines.",
+      "verification_status": "needs_review",
+      "review_note": "Do not activate this rule until current guideline, eligibility and intake verification is complete."
+    }
+  ]
+}

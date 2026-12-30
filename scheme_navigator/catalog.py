@@ -103,6 +103,7 @@ def validate_catalog(data, schema=None):
         "verified_enum_in": ("accepted_values", "verification_field"),
         "enum_in": ("accepted_values",),
         "conditional_boolean_true": ("applies_when",),
+        "conditional_number_lte": ("applies_when", "max_value"),
         "boolean_true_or_stage_in": ("fallback_field", "fallback_values"),
     }
     for rule in data["eligibility_rules"]:
