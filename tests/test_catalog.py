@@ -20,7 +20,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_valid_catalog_passes_schema_and_reference_validation(self):
         validated = validate_catalog(copy.deepcopy(self.catalog))
-        self.assertEqual(validated["catalog_version"], "1.2.0")
+        self.assertEqual(validated["catalog_version"], "1.3.0")
 
     def test_invalid_scheme_record_is_rejected(self):
         catalog = copy.deepcopy(self.catalog)
@@ -43,6 +43,113 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(CatalogValidationError, "Missing eligibility evidence"):
             validate_catalog(catalog)
 
+    def test_verified_user_facing_claims_require_linked_verified_evidence(self):
+        for collection, claim_type in (
+            ("benefits", "benefit"),
+            ("activities", "activity"),
+            ("documents", "document"),
+            ("application_steps", "application_step"),
+        ):
+            record = next(
+                item for item in self.catalog[collection]
+                if item["verification_status"] == "verified"
+            )
+            with self.subTest(claim_type=claim_type, claim_id=record["id"]):
+                catalog = copy.deepcopy(self.catalog)
+                catalog["evidence"] = [
+                    evidence for evidence in catalog["evidence"]
+                    if not (
+                        evidence["claim_type"] == claim_type
+                        and evidence["claim_id"] == record["id"]
+                    )
+                ]
+                with self.assertRaisesRegex(
+                    CatalogValidationError,
+                    f"Missing verified evidence for {claim_type} {record['id']}",
+                ):
+                    validate_catalog(catalog)
+
+    def test_unresolved_claims_remain_valid_without_positive_evidence(self):
+        catalog = copy.deepcopy(self.catalog)
+        activity = next(
+            item for item in catalog["activities"]
+            if item["id"] == "ACT-PMMY-MANUFACTURING"
+        )
+
+        self.assertEqual(activity["verification_status"], "needs_review")
+        self.assertFalse(any(
+            item["claim_type"] == "activity" and item["claim_id"] == activity["id"]
+            for item in catalog["evidence"]
+        ))
+        self.assertIs(validate_catalog(catalog), catalog)
+
+    def test_claim_evidence_status_must_match_without_upgrading_source_status(self):
+        catalog = copy.deepcopy(self.catalog)
+        evidence = next(
+            item for item in catalog["evidence"]
+            if item["id"] == "EVID-PMMY-R001"
+        )
+        evidence["verification_status"] = "verified"
+
+        with self.assertRaisesRegex(
+            CatalogValidationError,
+            "verification status does not match eligibility_rule PMMY-R001",
+        ):
+            validate_catalog(catalog)
+
+        cg_activity = next(
+            item for item in self.catalog["activities"]
+            if item["id"] == "ACT-CGTMSE-RETAIL"
+        )
+        source = next(
+            item for item in self.catalog["sources"]
+            if item["id"] == cg_activity["source_id"]
+        )
+        self.assertEqual(cg_activity["verification_status"], "verified")
+        self.assertEqual(source["verification_status"], "needs_review")
+        validated = validate_catalog(copy.deepcopy(self.catalog))
+        self.assertEqual(validated["catalog_version"], "1.3.0")
+
+    def test_non_rule_claim_source_reference_and_review_note_are_validated(self):
+        catalog = copy.deepcopy(self.catalog)
+        catalog["benefits"][0]["source_id"] = "SRC-NOT-FOUND"
+        with self.assertRaisesRegex(CatalogValidationError, "benefit .* references missing source"):
+            validate_catalog(catalog)
+
+        catalog = copy.deepcopy(self.catalog)
+        activity = next(
+            item for item in catalog["activities"]
+            if item["id"] == "ACT-PMMY-MANUFACTURING"
+        )
+        activity["note"] = " "
+        with self.assertRaisesRegex(
+            CatalogValidationError,
+            "Unresolved activity ACT-PMMY-MANUFACTURING requires a review or uncertainty note",
+        ):
+            validate_catalog(catalog)
+
+    def test_verified_claim_locator_and_source_check_date_are_required(self):
+        catalog = copy.deepcopy(self.catalog)
+        catalog["benefits"][0]["source_locator"] = None
+        with self.assertRaisesRegex(
+            CatalogValidationError,
+            "Verified benefit BEN-PMMY-BANDS requires a source locator",
+        ):
+            validate_catalog(catalog)
+
+        catalog = copy.deepcopy(self.catalog)
+        catalog["sources"][0]["checked_at"] = "2026-12-31"
+        with self.assertRaisesRegex(
+            CatalogValidationError,
+            "was checked after the catalogue as-of date",
+        ):
+            validate_catalog(catalog)
+
+        catalog = copy.deepcopy(self.catalog)
+        catalog["sources"][0]["checked_at"] = "not-a-date"
+        with self.assertRaisesRegex(CatalogValidationError, "Invalid catalogue"):
+            validate_catalog(catalog)
+
     def test_duplicate_scheme_ids_are_rejected(self):
         catalog = copy.deepcopy(self.catalog)
         catalog["schemes"].append(copy.deepcopy(catalog["schemes"][0]))
@@ -60,37 +167,56 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(SCHEMES), 5)
         self.assertEqual(loaded_ids, {item["id"] for item in active_runtime_schemes(self.catalog)})
 
-    def test_v1_catalogue_snapshot_hashes_match_release_manifest(self):
-        snapshot_dir = (
+    def test_all_release_snapshot_hashes_and_catalogues_validate(self):
+        release_root = (
             Path(__file__).resolve().parents[1]
             / "scheme_navigator"
             / "knowledge_base"
             / "releases"
-            / "v1.0.0"
         )
-        manifest = json.loads((snapshot_dir / "release.json").read_text(encoding="utf-8"))
+        for release_id in ("v1.0.0", "v1.1.0", "v1.2.0", "v1.3.0"):
+            with self.subTest(release_id=release_id):
+                snapshot_dir = release_root / release_id
+                manifest = json.loads(
+                    (snapshot_dir / "release.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(manifest["release_id"], release_id)
+                for filename, expected_hash in manifest["sha256"].items():
+                    contents = (snapshot_dir / filename).read_bytes()
+                    self.assertEqual(
+                        hashlib.sha256(contents).hexdigest(),
+                        expected_hash,
+                        filename,
+                    )
 
-        self.assertEqual(manifest["release_id"], "v1.0.0")
-        for filename, expected_hash in manifest["sha256"].items():
-            contents = (snapshot_dir / filename).read_bytes()
-            self.assertEqual(hashlib.sha256(contents).hexdigest(), expected_hash, filename)
+                snapshot_catalog = json.loads(
+                    (snapshot_dir / "catalog.json").read_text(encoding="utf-8")
+                )
+                snapshot_schema = json.loads(
+                    (snapshot_dir / "schema.json").read_text(encoding="utf-8")
+                )
+                validate_catalog(snapshot_catalog, snapshot_schema)
 
-        snapshot_catalog = json.loads((snapshot_dir / "catalog.json").read_text(encoding="utf-8"))
-        snapshot_schema = json.loads((snapshot_dir / "schema.json").read_text(encoding="utf-8"))
-        validate_catalog(snapshot_catalog, snapshot_schema)
-
-    def test_current_release_is_valid_and_does_not_rewrite_scheme_facts(self):
-        baseline = load_release("v1.0.0")["catalog"]
-        current = load_release("v1.2.0")["catalog"]
-        for collection in ("benefits", "activities", "documents", "application_steps", "sources"):
-            self.assertEqual(current[collection], baseline[collection])
-        current_evidence = {item["id"]: item for item in current["evidence"]}
-        for item in baseline["evidence"]:
-            self.assertEqual(current_evidence[item["id"]], item)
-        self.assertEqual(current_evidence["EVID-PMMY-R003"]["verification_status"], "needs_review")
+    def test_current_release_keeps_blocked_rules_and_suppressed_ipr(self):
+        current = load_release("v1.3.0")["catalog"]
+        self.assertEqual(current, self.catalog)
+        self.assertEqual(current["catalog_version"], "1.3.0")
         self.assertEqual(
             {item["id"] for item in current["schemes"] if item["visibility"] == "active"},
-            {item["id"] for item in baseline["schemes"] if item["visibility"] == "active"},
+            {
+                "IN-CENTRAL-001",
+                "IN-CENTRAL-002",
+                "IN-CENTRAL-003",
+                "KA-STATE-001",
+                "KA-STATE-002",
+            },
+        )
+        self.assertEqual(
+            next(
+                item["visibility"] for item in current["schemes"]
+                if item["id"] == "IN-CENTRAL-004"
+            ),
+            "suppressed",
         )
 
         blocked_rules = {
@@ -115,12 +241,18 @@ class CatalogTests(unittest.TestCase):
             evaluation_states[rule_id] == "manual_review"
             for rule_id in blocked_rules
         ))
+        verification_states = {
+            rule["id"]: rule["verification_status"]
+            for rule in current["eligibility_rules"]
+        }
+        self.assertEqual(verification_states["PMMY-R001"], "needs_review")
+        self.assertEqual(verification_states["CGTMSE-R002"], "needs_review")
 
     def test_assessment_replay_release_hashes_validate(self):
-        release = load_release("v1.2.0")
+        release = load_release("v1.3.0")
 
-        self.assertEqual(release["manifest"]["catalog_version"], "1.2.0")
-        self.assertEqual(release["catalog"]["catalog_version"], "1.2.0")
+        self.assertEqual(release["manifest"]["catalog_version"], "1.3.0")
+        self.assertEqual(release["catalog"]["catalog_version"], "1.3.0")
 
     def test_release_loader_rejects_non_version_path_input(self):
         with self.assertRaisesRegex(ReleaseValidationError, "Invalid release identifier"):

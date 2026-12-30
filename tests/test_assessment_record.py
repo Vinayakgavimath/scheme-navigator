@@ -11,6 +11,29 @@ from scheme_navigator.assessment_record import (
 
 
 class AssessmentRecordTests(unittest.TestCase):
+    def test_each_active_scheme_has_a_reproducible_selected_assessment(self):
+        profile = {"activity": "small manufacturer"}
+
+        for scheme_id in (
+            "IN-CENTRAL-001",
+            "IN-CENTRAL-002",
+            "IN-CENTRAL-003",
+            "KA-STATE-001",
+            "KA-STATE-002",
+        ):
+            with self.subTest(scheme_id=scheme_id):
+                result = assess_selected(profile, scheme_id)
+                self.assertEqual(result["scheme_id"], scheme_id)
+                self.assertTrue(result["conditions"])
+                self.assertIn(
+                    result["outcome"],
+                    (
+                        "Potential match",
+                        "Not a match on known criteria",
+                        "More information needed",
+                    ),
+                )
+
     def test_selected_assessment_and_scheme_details_are_isolated(self):
         profile = {"manufacturing": True, "udyam": True}
 
@@ -47,7 +70,7 @@ class AssessmentRecordTests(unittest.TestCase):
             [condition["status"] for condition in result["conditions"]],
         )
         self.assertIn("record_sha256", record)
-        self.assertIn('"catalog_version": "1.2.0"', serialized)
+        self.assertIn('"catalog_version": "1.3.0"', serialized)
         self.assertNotIn("SRC-IPR", serialized)
         self.assertTrue(all(
             reference["source_version_id"]

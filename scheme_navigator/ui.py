@@ -69,6 +69,25 @@ def _field_answer(value, tri_state=False):
     return _answer_record(value)
 
 
+def _recorded_value(answer, default=None):
+    if not isinstance(answer, dict) or answer.get("answer_state") != "provided":
+        return default
+    return answer.get("value", default)
+
+
+def _recorded_choice(answer, options, default="Not provided"):
+    value = _recorded_value(answer)
+    if value is True:
+        value = "Yes"
+    elif value is False:
+        value = "No"
+    elif not isinstance(answer, dict) or answer.get("answer_state") == "not_provided":
+        value = "Not provided"
+    elif answer.get("answer_state") == "not_sure":
+        value = "Not sure"
+    return value if value in options else default
+
+
 def _add_tri_state(profile, field, answer):
     provided, value = normalize_tristate_answer(answer)
     if provided:
@@ -77,7 +96,7 @@ def _add_tri_state(profile, field, answer):
 
 def _answer_to_profile(activity, state_answer, enterprise, enterprise_verified,
                        udyam, manufacturing):
-    raw = {"activity": activity}
+    raw = {"activity": activity.strip()}
     if state_answer == "Karnataka":
         raw["state"] = "Karnataka"
     elif state_answer == "Other state":
@@ -175,34 +194,84 @@ def _render_cgtmse_form(base_profile):
         "membership, a CGTMSE arrangement, facility eligibility, guarantee limits, "
         "lodgement, or acceptance. Confirm them with the lender."
     )
-    lender_name = st.text_input("Lender's legal name (optional)")
+    entities = dict(base_profile.get("entities", {}))
+    existing_lender = next(iter(entities.get("lenders", [])), {})
+    existing_facility = next(iter(entities.get("facilities", [])), {})
+    lender_facts = existing_lender.get("facts", {})
+    facility_facts = existing_facility.get("facts", {})
+    lender_name = st.text_input(
+        "Lender's legal name (optional)",
+        value=_recorded_value(lender_facts.get("legal_name"), ""),
+        key="cgtmse_lender_name",
+    )
     mli_check = st.selectbox(
         "Was the exact lender checked against a current official CGTMSE MLI list?",
         TRI_STATE_OPTIONS,
+        index=_option_index(
+            TRI_STATE_OPTIONS,
+            _recorded_choice(
+                lender_facts.get("official_mli_list_check"),
+                TRI_STATE_OPTIONS,
+            ),
+        ),
+        key="cgtmse_mli_check",
     )
+    facility_type_options = [
+        "Not provided", "Term loan", "Working capital facility", "Other", "Not sure"
+    ]
     facility_type = st.selectbox(
         "Facility description",
-        ["Not provided", "Term loan", "Working capital facility", "Other", "Not sure"],
+        facility_type_options,
+        index=_option_index(
+            facility_type_options,
+            _recorded_choice(facility_facts.get("facility_type"), facility_type_options),
+        ),
+        key="cgtmse_facility_type",
     )
+    facility_status_options = [
+        "Not provided", "Prospective", "Sanctioned", "Existing", "Not sure"
+    ]
     facility_status = st.selectbox(
         "Facility stage",
-        ["Not provided", "Prospective", "Sanctioned", "Existing", "Not sure"],
+        facility_status_options,
+        index=_option_index(
+            facility_status_options,
+            _recorded_choice(facility_facts.get("status"), facility_status_options),
+        ),
+        key="cgtmse_facility_status",
     )
+    security_options = [
+        "Not provided", "None reported", "Collateral reported", "Hybrid", "Not sure"
+    ]
     security_model = st.selectbox(
         "Security arrangement reported",
-        ["Not provided", "None reported", "Collateral reported", "Hybrid", "Not sure"],
+        security_options,
+        index=_option_index(
+            security_options,
+            _recorded_choice(facility_facts.get("security_model"), security_options),
+        ),
+        key="cgtmse_security_model",
     )
+    guarantee_stage_options = [
+        "Not provided",
+        "Not discussed",
+        "Lender reviewing",
+        "Application lodged",
+        "Accepted by CGTMSE",
+        "Rejected",
+        "Not sure",
+    ]
     guarantee_stage = st.selectbox(
         "Guarantee stage reported",
-        [
-            "Not provided",
-            "Not discussed",
-            "Lender reviewing",
-            "Application lodged",
-            "Accepted by CGTMSE",
-            "Rejected",
-            "Not sure",
-        ],
+        guarantee_stage_options,
+        index=_option_index(
+            guarantee_stage_options,
+            _recorded_choice(
+                facility_facts.get("guarantee_stage"),
+                guarantee_stage_options,
+            ),
+        ),
+        key="cgtmse_guarantee_stage",
     )
 
     lenders = []
@@ -226,9 +295,8 @@ def _render_cgtmse_form(base_profile):
                 "guarantee_stage": _field_answer(guarantee_stage),
             },
         })
-    entities = dict(base_profile.get("entities", {}))
     entities.update({
-        "business_facts": {},
+        "business_facts": dict(entities.get("business_facts", {})),
         "sites": list(entities.get("sites", [])),
         "projects": list(entities.get("projects", [])),
         "lenders": lenders,
@@ -243,11 +311,20 @@ def _render_karnataka_form(base_profile):
         "treatment, and policy timing remain unresolved. These records are collected "
         "for review only; they do not activate eligibility rules or calculate a subsidy."
     )
+    entities = dict(base_profile.get("entities", {}))
+    existing_sites = list(entities.get("sites", []))
+    existing_project = next(iter(entities.get("projects", [])), {})
+    existing_project_facts = existing_project.get("facts", {})
+    existing_milestones = {
+        milestone["id"]: milestone.get("facts", {}).get("date")
+        for milestone in existing_project.get("milestones", [])
+    }
+    existing_assets = list(existing_project.get("assets", []))
     site_count = st.number_input(
         "Number of operating sites to describe",
         min_value=1,
         max_value=50,
-        value=1,
+        value=max(1, len(existing_sites)),
         step=1,
         key="karnataka_site_count",
     )
@@ -255,7 +332,7 @@ def _render_karnataka_form(base_profile):
         "Asset records to describe (optional)",
         min_value=0,
         max_value=100,
-        value=0,
+        value=len(existing_assets),
         step=1,
         key="karnataka_asset_count",
     )
@@ -270,17 +347,24 @@ def _render_karnataka_form(base_profile):
     sites = []
     for index in range(int(site_count)):
         site_id = f"site-{index + 1}"
+        existing_site = existing_sites[index] if index < len(existing_sites) else {}
+        site_facts = existing_site.get("facts", {})
+        existing_activity = next(iter(existing_site.get("activities", [])), {})
+        activity_facts = existing_activity.get("facts", {})
         with st.expander(f"Site {index + 1}", expanded=(index == 0)):
             district = st.text_input(
                 f"District for site {index + 1} (optional)",
+                value=_recorded_value(site_facts.get("district"), ""),
                 key=f"site_district_{index}",
             )
             taluk = st.text_input(
                 f"Exact taluk for site {index + 1} (optional)",
+                value=_recorded_value(site_facts.get("taluk"), ""),
                 key=f"site_taluk_{index}",
             )
             activity = st.text_input(
                 f"Business activity at site {index + 1}",
+                value=_recorded_value(activity_facts.get("description"), ""),
                 key=f"site_activity_{index}",
             )
         sites.append({
@@ -296,10 +380,32 @@ def _render_karnataka_form(base_profile):
             }],
         })
 
-    project_type = st.selectbox("Project type", project_type_options)
+    project_type = st.selectbox(
+        "Project type",
+        project_type_options,
+        index=_option_index(
+            project_type_options,
+            _recorded_choice(
+                existing_project_facts.get("project_type"),
+                project_type_options,
+            ),
+        ),
+        key="karnataka_project_type",
+    )
+    prior_policy_options = [
+        "Not provided", "No prior incentive", "Prior incentive reported", "Not sure"
+    ]
     prior_policy = st.selectbox(
         "Prior policy incentive status",
-        ["Not provided", "No prior incentive", "Prior incentive reported", "Not sure"],
+        prior_policy_options,
+        index=_option_index(
+            prior_policy_options,
+            _recorded_choice(
+                existing_project_facts.get("prior_policy_status"),
+                prior_policy_options,
+            ),
+        ),
+        key="karnataka_prior_policy",
     )
     milestone_labels = (
         ("enabling_go_date", "Enabling go-ahead date"),
@@ -310,8 +416,10 @@ def _render_karnataka_form(base_profile):
     milestones = []
     date_errors = []
     for field_id, label in milestone_labels:
+        existing_date = existing_milestones.get(field_id)
         date_text = st.text_input(
             f"{label} (optional, YYYY-MM-DD)",
+            value=_recorded_value(existing_date, ""),
             key=f"milestone_{field_id}",
         ).strip()
         if date_text:
@@ -326,23 +434,42 @@ def _render_karnataka_form(base_profile):
 
     assets = []
     for index in range(int(asset_count)):
+        existing_asset = existing_assets[index] if index < len(existing_assets) else {}
+        asset_facts = existing_asset.get("facts", {})
         with st.expander(f"Asset record {index + 1}", expanded=False):
             description = st.text_input(
                 f"Asset description {index + 1}",
+                value=_recorded_value(asset_facts.get("description"), ""),
                 key=f"asset_description_{index}",
             )
             category = st.text_input(
                 f"Asset category {index + 1} (optional)",
+                value=_recorded_value(asset_facts.get("category"), ""),
                 key=f"asset_category_{index}",
             )
+            asset_status_options = [
+                "Not provided", "Planned", "Ordered", "Acquired",
+                "Capitalized", "In service", "Not sure",
+            ]
             asset_status = st.selectbox(
                 f"Asset status {index + 1}",
-                ["Not provided", "Planned", "Ordered", "Acquired", "Capitalized", "In service", "Not sure"],
+                asset_status_options,
+                index=_option_index(
+                    asset_status_options,
+                    _recorded_choice(asset_facts.get("status"), asset_status_options),
+                ),
                 key=f"asset_status_{index}",
             )
             new_or_additional = st.selectbox(
                 f"New or additional asset? {index + 1}",
                 TRI_STATE_OPTIONS,
+                index=_option_index(
+                    TRI_STATE_OPTIONS,
+                    _recorded_choice(
+                        asset_facts.get("new_or_additional"),
+                        TRI_STATE_OPTIONS,
+                    ),
+                ),
                 key=f"asset_new_{index}",
             )
         assets.append({
@@ -370,7 +497,6 @@ def _render_karnataka_form(base_profile):
         "milestones": milestones,
         "assets": assets,
     }
-    entities = dict(base_profile.get("entities", {}))
     entities.update({
         "business_facts": dict(entities.get("business_facts", {})),
         "sites": sites,
@@ -431,6 +557,8 @@ def _render_assessment_form(scheme_id, profile_data):
     if not submitted:
         return
 
+    st.session_state.pop("latest_assessment", None)
+    st.session_state.pop("latest_profile_for_assessment", None)
     updated = dict(base_values)
     if scheme_id == "IN-CENTRAL-001":
         if amount > 0:
@@ -514,21 +642,52 @@ def _render_assessment_result():
         for reason in dict.fromkeys(result["reasons"]):
             st.write(f"• {reason}")
     if result["scheme_id"] == "IN-CENTRAL-002":
+        st.markdown("**Information collected but not used to confirm eligibility**")
+        st.write(
+            "Lender and facility entries, including any reported MLI check or "
+            "guarantee stage, are retained for context only. They do not verify "
+            "eligible MLI status, an agreement with CGTMSE, facility coverage, "
+            "guarantee limits, lender lodgement, or CGTMSE acceptance."
+        )
         st.markdown("**CGTMSE components not evaluated by this MVP**")
         for component in cgtmse_not_evaluated_components():
             st.write(f"• {component['component']}: {component['status']}")
             st.caption(component["reason"])
+    elif result["scheme_id"] in ("KA-STATE-001", "KA-STATE-002"):
+        st.markdown("**Information collected but not used to confirm eligibility**")
+        st.write(
+            "Site, project, milestone, and asset entries are retained for context "
+            "and restored if you reopen the form. They do not establish eligible "
+            "industrial activity, an official policy zone, qualifying investment, "
+            "or policy timing. Those unresolved rules remain Unknown; no subsidy "
+            "amount is calculated."
+        )
     explanation = explain_assessment(result)
     with st.expander("Plain-language explanation"):
         st.text(explanation.text)
         st.caption("Deterministic explanation; no AI provider is configured or called.")
 
+    st.caption(
+        f"Assessment record release: v{result['catalog_version']} "
+        f"(schema {result['schema_version']}); evaluator "
+        f"{result['evaluator_version']}."
+    )
+    st.info(
+        "This optional export is offered after a completed assessment and is produced "
+        "only for your explicit download action; it is not sent to an external service. "
+        "It is a minimized scheme assessment record, not a full profile backup. It "
+        "contains only inputs referenced by the selected scheme's rules, their linked "
+        "evidence, the result, release fingerprints, source fingerprints, and evaluator "
+        "version. It excludes unrelated profile answers, structured "
+        "site/project/lender/facility entries not used by those rules, and browser "
+        "session state."
+    )
     try:
         record = create_assessment_record(profile, result)
         st.download_button(
-            "Download minimized assessment record",
+            "Download minimized assessment record (not a profile backup)",
             data=serialize_assessment_record(record),
-            file_name=f"{result['scheme_id'].lower()}-assessment.json",
+            file_name=f"scheme-navigator-{result['scheme_id'].lower()}-assessment-record.json",
             mime="application/json",
         )
     except (ValueError, OSError) as error:
@@ -646,16 +805,22 @@ def render_application():
             udyam,
             manufacturing,
         )
-        state_values = normalize_profile(profile_data).to_legacy_values()
-        if SUPPORT_NEEDS[support_label] is not None:
-            state_values["support_need"] = SUPPORT_NEEDS[support_label]
-        st.session_state["saved_profile"] = profile_data
-        st.session_state["saved_support_need"] = SUPPORT_NEEDS[support_label]
-        st.session_state["discovery_results"] = discover(state_values)
+        errors = validate_profile(profile_data)
+        st.session_state.pop("discovery_results", None)
         st.session_state["selected_scheme_id"] = None
         st.session_state["assessment_started"] = False
         st.session_state.pop("latest_assessment", None)
         st.session_state.pop("latest_profile_for_assessment", None)
+        if errors:
+            for error in errors:
+                st.error(error)
+        else:
+            state_values = normalize_profile(profile_data).to_legacy_values()
+            if SUPPORT_NEEDS[support_label] is not None:
+                state_values["support_need"] = SUPPORT_NEEDS[support_label]
+            st.session_state["saved_profile"] = profile_data
+            st.session_state["saved_support_need"] = SUPPORT_NEEDS[support_label]
+            st.session_state["discovery_results"] = discover(state_values)
 
     results = st.session_state.get("discovery_results", [])
     if results:

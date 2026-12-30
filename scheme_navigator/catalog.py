@@ -1,5 +1,6 @@
 import json
 from copy import deepcopy
+from datetime import date
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -22,6 +23,18 @@ def _unique_records(records, collection_name):
             f"Duplicate {collection_name} IDs: {', '.join(duplicates)}"
         )
     return {record["id"]: record for record in records}
+
+
+def _catalog_version_tuple(version):
+    try:
+        parts = tuple(int(part) for part in version.split("."))
+    except (AttributeError, ValueError) as error:
+        raise CatalogValidationError(
+            f"Invalid catalogue version: {version!r}"
+        ) from error
+    if len(parts) != 3:
+        raise CatalogValidationError(f"Invalid catalogue version: {version!r}")
+    return parts
 
 
 def validate_catalog(data, schema=None):
@@ -53,6 +66,17 @@ def validate_catalog(data, schema=None):
     schemes = collections["schemes"]
     profile_inputs = collections["profile_inputs"]
     sources = collections["sources"]
+    extended_evidence_governance = (
+        _catalog_version_tuple(data["catalog_version"]) >= (1, 3, 0)
+    )
+    if extended_evidence_governance:
+        source_as_of_date = date.fromisoformat(data["source_as_of_date"])
+        for source in data["sources"]:
+            checked_at = date.fromisoformat(source["checked_at"])
+            if checked_at > source_as_of_date:
+                raise CatalogValidationError(
+                    f"Source {source['id']} was checked after the catalogue as-of date"
+                )
 
     for scheme in data["schemes"]:
         if scheme["authority_id"] not in collections["authorities"]:
@@ -162,10 +186,58 @@ def validate_catalog(data, schema=None):
         ("eligibility_rule", rule["id"])
         for rule in data["eligibility_rules"]
     }
-    missing_evidence = sorted(required_evidence - set(evidence_by_claim))
-    if missing_evidence:
-        claim_type, claim_id = missing_evidence[0]
+    missing_rule_evidence = sorted(required_evidence - set(evidence_by_claim))
+    if missing_rule_evidence:
+        claim_type, claim_id = missing_rule_evidence[0]
         raise CatalogValidationError(f"Missing eligibility evidence for rule {claim_id}")
+
+    if extended_evidence_governance:
+        review_note_fields = {
+            "benefit": "uncertainty_note",
+            "activity": "note",
+            "document": "description",
+            "application_step": "description",
+        }
+        for key, claim in claims.items():
+            claim_type, claim_id = key
+            linked_evidence = evidence_by_claim.get(key, [])
+            if claim_type == "eligibility_rule":
+                review_notes = [
+                    evidence["review_note"].strip()
+                    for evidence in linked_evidence
+                    if evidence["review_note"].strip()
+                ]
+                review_note = " ".join(review_notes)
+            else:
+                review_note = claim[review_note_fields[claim_type]].strip()
+
+            if claim["verification_status"] != "verified" and not review_note:
+                raise CatalogValidationError(
+                    f"Unresolved {claim_type} {claim_id} requires a review or uncertainty note"
+                )
+
+            if claim["verification_status"] == "verified":
+                if not claim["source_locator"]:
+                    raise CatalogValidationError(
+                        f"Verified {claim_type} {claim_id} requires a source locator"
+                    )
+                matching_evidence = [
+                    evidence for evidence in linked_evidence
+                    if evidence["verification_status"] == "verified"
+                    and evidence["source_id"] == claim["source_id"]
+                    and evidence["source_locator"]
+                ]
+                if not matching_evidence:
+                    raise CatalogValidationError(
+                        f"Missing verified evidence for {claim_type} {claim_id}"
+                    )
+
+            for evidence in linked_evidence:
+                if evidence["verification_status"] != claim["verification_status"]:
+                    raise CatalogValidationError(
+                        f"Evidence {evidence['id']} verification status does not match "
+                        f"{claim_type} {claim_id}"
+                    )
 
     return data
 

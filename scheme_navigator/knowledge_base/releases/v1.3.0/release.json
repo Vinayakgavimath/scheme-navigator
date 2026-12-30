@@ -1,0 +1,11 @@
+{
+  "release_id": "v1.3.0",
+  "catalog_version": "1.3.0",
+  "schema_version": "1.1.0",
+  "created_at": "2026-12-30T08:10:53+00:00",
+  "change_summary": "Adds claim-linked source evidence for verified benefits, activities, documents, and application steps and validates source freshness, traceability, and unresolved-claim notes. No scheme rules, rates, benefits, or existing verification statuses were changed.",
+  "sha256": {
+    "catalog.json": "519c58c0398fc679559cf6dcedde8a70c1fcaca92e0607a39cac22e14381f613",
+    "schema.json": "3eba3340c7ec58eb0055867f42341fcfdb996d5fbbcb9a0b28d160cfbeafb3df"
+  }
+}
