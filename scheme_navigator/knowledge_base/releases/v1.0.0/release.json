@@ -1,0 +1,11 @@
+{
+  "release_id": "v1.0.0",
+  "catalog_version": "1.0.0",
+  "schema_version": "1.0.0",
+  "snapshot_date": "2026-12-30",
+  "runtime_source_of_truth": false,
+  "sha256": {
+    "catalog.json": "e52c15c4e59c40ad0431ba88332d0cdb7f5be8e205db39aa699714615ded8462",
+    "schema.json": "1f2ceb96a73c6d1161859a9e13f597c75318655dc487a22cc91b03928f71f56e"
+  }
+}
