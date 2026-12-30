@@ -12,7 +12,12 @@ from .assessment import (
 from .assessment_record import create_assessment_record, serialize_assessment_record
 from .discovery import discover, filter_discovery_results
 from .engine import normalize_tristate_answer, validate_profile
-from .explanations import explain_assessment
+from .explanations import (
+    ExplanationProviderError,
+    answer_follow_up,
+    explain_assessment,
+)
+from .groq_provider import GroqChatCompletionProvider
 from .profile import normalize_profile
 
 
@@ -33,6 +38,25 @@ SUPPORT_LABELS = {
     "capital_support": "Capital support",
     "machinery_or_technology": "Machinery or technology support",
 }
+_LATEST_ASSESSMENT_STATE_KEYS = (
+    "latest_assessment",
+    "latest_profile_for_assessment",
+    "latest_ai_explanation",
+    "latest_ai_follow_up",
+)
+
+
+def _clear_latest_assessment_state():
+    for key in _LATEST_ASSESSMENT_STATE_KEYS:
+        st.session_state.pop(key, None)
+
+
+def _handle_scheme_selection_change():
+    if st.session_state.get("scheme_to_review") != st.session_state.get(
+        "selected_scheme_id"
+    ):
+        _clear_latest_assessment_state()
+        st.session_state["assessment_started"] = False
 
 
 def _option_index(options, value):
@@ -557,8 +581,7 @@ def _render_assessment_form(scheme_id, profile_data):
     if not submitted:
         return
 
-    st.session_state.pop("latest_assessment", None)
-    st.session_state.pop("latest_profile_for_assessment", None)
+    _clear_latest_assessment_state()
     updated = dict(base_values)
     if scheme_id == "IN-CENTRAL-001":
         if amount > 0:
@@ -611,10 +634,13 @@ def _render_assessment_form(scheme_id, profile_data):
     st.session_state["latest_profile_for_assessment"] = profile
 
 
-def _render_assessment_result():
+def _render_assessment_result(selected_scheme_id):
     result = st.session_state.get("latest_assessment")
     profile = st.session_state.get("latest_profile_for_assessment")
     if result is None or profile is None:
+        return
+    if result.get("scheme_id") != selected_scheme_id:
+        _clear_latest_assessment_state()
         return
     st.subheader("Preliminary assessment")
     st.warning(
@@ -665,7 +691,147 @@ def _render_assessment_result():
     explanation = explain_assessment(result)
     with st.expander("Plain-language explanation"):
         st.text(explanation.text)
-        st.caption("Deterministic explanation; no AI provider is configured or called.")
+        st.caption("Deterministic explanation; no external provider is called.")
+
+    st.markdown("### Optional AI explanation and follow-up")
+    st.caption(
+        "AI is called only after you click an action below and confirm you are using "
+        "Groq Free tier. The selected scheme, deterministic conditions, relevant "
+        "profile facts used by those conditions, catalogue claims/sources, and any "
+        "follow-up question may be sent. Unrelated profile fields and evidence "
+        "descriptions are excluded. Do not include personal or confidential details."
+    )
+    st.caption(
+        "Free-tier model availability, rate limits, and quotas vary by account and "
+        "can change. Scheme Navigator never upgrades billing, retries indefinitely, "
+        "or switches models or providers."
+    )
+    free_tier_confirmed = st.checkbox(
+        "I confirm I selected a Groq Free-tier model and will not use paid billing.",
+        key="groq_free_tier_confirmed",
+    )
+
+    if st.button("Generate AI explanation", key="generate_ai_explanation"):
+        unavailable_reason = ""
+        provider = None
+        if not free_tier_confirmed:
+            unavailable_reason = "Confirm Groq Free-tier use before requesting AI."
+        else:
+            try:
+                provider = GroqChatCompletionProvider.from_environment()
+            except ExplanationProviderError as error:
+                unavailable_reason = str(error)
+        with st.spinner("Preparing the selected scheme explanation..."):
+            generated = explain_assessment(
+                result,
+                provider=provider,
+                enabled=True,
+                profile=profile,
+                unavailable_reason=unavailable_reason,
+            )
+        st.session_state["latest_ai_explanation"] = generated
+
+    ai_explanation = st.session_state.get("latest_ai_explanation")
+    if ai_explanation is not None:
+        st.markdown(
+            "**AI-generated explanation**"
+            if ai_explanation.mode == "ai_generated"
+            else "**Deterministic fallback (AI unavailable or response rejected)**"
+        )
+        st.text(ai_explanation.summary or ai_explanation.text)
+        if ai_explanation.why_relevant:
+            st.markdown("**Why this route may be relevant**")
+            st.text(ai_explanation.why_relevant)
+        if ai_explanation.conditions_satisfied:
+            st.markdown("**Conditions satisfied (deterministic)**")
+            for condition in ai_explanation.conditions_satisfied:
+                st.write(f"• {condition['label']} — Satisfied")
+        if ai_explanation.conditions_not_satisfied:
+            st.markdown("**Conditions not satisfied (deterministic)**")
+            for condition in ai_explanation.conditions_not_satisfied:
+                st.write(f"• {condition['label']} — Not satisfied")
+        if ai_explanation.conditions_unknown:
+            st.markdown("**Information still missing (deterministic)**")
+            for condition in ai_explanation.conditions_unknown:
+                st.write(
+                    f"• {condition['label']} — Unknown"
+                    + (
+                        f"; missing: {', '.join(condition['missing_information'])}"
+                        if condition["missing_information"] else ""
+                    )
+                )
+        if ai_explanation.benefits:
+            st.markdown("**Verified catalogue benefits referenced**")
+            for benefit in ai_explanation.benefits:
+                st.write(f"• {benefit['name']}: {benefit['text']}")
+        if ai_explanation.documents:
+            st.markdown("**Verified catalogue documents referenced**")
+            for document in ai_explanation.documents:
+                st.write(f"• {document['name']}: {document['text']}")
+        if ai_explanation.application_steps:
+            st.markdown("**Recorded next steps referenced**")
+            for step in ai_explanation.application_steps:
+                st.write(f"• {step['text']}")
+        else:
+            st.markdown("**Practical next steps**")
+            st.write(
+                "Review the cited official sources and confirm unresolved conditions "
+                "with the administering authority or lender."
+            )
+        if ai_explanation.unverified_claims:
+            st.markdown("**Catalogue items not presented as confirmed**")
+            for claim in ai_explanation.unverified_claims:
+                st.caption(
+                    f"{claim['claim_type'].replace('_', ' ').title()}: "
+                    f"{claim['name']} — {claim['verification_status']}. "
+                    f"{claim['uncertainty_note']}"
+                )
+        if ai_explanation.source_references:
+            _render_ai_source_references(ai_explanation.source_references)
+        st.markdown("**Limitations**")
+        for limitation in ai_explanation.limitations:
+            st.caption(limitation)
+        if ai_explanation.fallback_reason:
+            st.caption(f"Fallback reason: {ai_explanation.fallback_reason}")
+
+    question = st.text_input(
+        "Ask a question about this selected scheme",
+        max_chars=500,
+        key="ai_follow_up_question",
+    )
+    if st.button("Ask about this scheme", key="ask_ai_follow_up"):
+        unavailable_reason = ""
+        provider = None
+        if not free_tier_confirmed:
+            unavailable_reason = "Confirm Groq Free-tier use before requesting AI."
+        else:
+            try:
+                provider = GroqChatCompletionProvider.from_environment()
+            except ExplanationProviderError as error:
+                unavailable_reason = str(error)
+        with st.spinner("Checking the scheme catalogue for an answer..."):
+            follow_up = answer_follow_up(
+                result,
+                question,
+                provider=provider,
+                enabled=True,
+                profile=profile,
+                unavailable_reason=unavailable_reason,
+            )
+        st.session_state["latest_ai_follow_up"] = follow_up
+
+    follow_up = st.session_state.get("latest_ai_follow_up")
+    if follow_up is not None:
+        st.markdown(
+            "**AI follow-up answer**"
+            if follow_up.mode == "ai_generated"
+            else "**Deterministic follow-up fallback**"
+        )
+        st.text(follow_up.text)
+        if follow_up.source_references:
+            _render_ai_source_references(follow_up.source_references)
+        if follow_up.fallback_reason:
+            st.caption(f"Fallback reason: {follow_up.fallback_reason}")
 
     st.caption(
         f"Assessment record release: v{result['catalog_version']} "
@@ -692,6 +858,25 @@ def _render_assessment_result():
         )
     except (ValueError, OSError) as error:
         st.error(f"Assessment record export is unavailable: {error}")
+
+
+def _render_ai_source_references(source_references):
+    st.markdown("**Supporting official sources**")
+    seen = set()
+    for source in source_references:
+        if source["source_id"] in seen:
+            continue
+        seen.add(source["source_id"])
+        st.markdown(
+            f"• [{source['title']}]({source['official_url']}) — "
+            f"{source['publisher']} (source: {source['source_id']}; "
+            f"status: {source['source_verification_status']}; "
+            f"claim: {source['claim_verification_status'] or 'catalogue source'})"
+        )
+        if source["source_locator"]:
+            st.caption(f"Claim locator: {source['source_locator']}")
+        elif source["source_relevant_section"]:
+            st.caption(f"Source section: {source['source_relevant_section']}")
 
 
 def render_application():
@@ -809,8 +994,7 @@ def render_application():
         st.session_state.pop("discovery_results", None)
         st.session_state["selected_scheme_id"] = None
         st.session_state["assessment_started"] = False
-        st.session_state.pop("latest_assessment", None)
-        st.session_state.pop("latest_profile_for_assessment", None)
+        _clear_latest_assessment_state()
         if errors:
             for error in errors:
                 st.error(error)
@@ -859,10 +1043,14 @@ def render_application():
                 index=choice_ids.index(current) if current in choices else 0,
                 format_func=lambda value: choices[value],
                 key="scheme_to_review",
+                on_change=_handle_scheme_selection_change,
             )
             if st.button("Open scheme details"):
-                st.session_state["selected_scheme_id"] = st.session_state["scheme_to_review"]
-                st.session_state["assessment_started"] = False
+                chosen_scheme_id = st.session_state["scheme_to_review"]
+                if chosen_scheme_id != st.session_state.get("selected_scheme_id"):
+                    _clear_latest_assessment_state()
+                    st.session_state["selected_scheme_id"] = chosen_scheme_id
+                    st.session_state["assessment_started"] = False
 
     selected_scheme_id = st.session_state.get("selected_scheme_id")
     if selected_scheme_id:
@@ -879,7 +1067,7 @@ def render_application():
                     selected_scheme_id,
                     st.session_state["saved_profile"],
             )
-            _render_assessment_result()
+            _render_assessment_result(selected_scheme_id)
 
     st.divider()
     st.caption(

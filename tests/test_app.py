@@ -1,13 +1,213 @@
+import os
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
+
+from scheme_navigator.explanations import Explanation, FollowUpAnswer
 
 
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 
 
 class AppSmokeTests(unittest.TestCase):
+    def _complete_pmmy_assessment(self, app):
+        next(
+            item for item in app.text_input
+            if item.label == "What does the business make or sell?"
+        ).set_value("retail shop")
+        next(
+            item for item in app.selectbox
+            if item.label == "What kind of support are you exploring?"
+        ).set_value("Business loan or working capital")
+        next(
+            item for item in app.button
+            if item.label == "Save profile and find relevant schemes"
+        ).click().run()
+        next(
+            item for item in app.selectbox
+            if item.label == "Scheme to review"
+        ).set_value("IN-CENTRAL-001")
+        next(item for item in app.button if item.label == "Open scheme details").click().run()
+        next(
+            item for item in app.button
+            if item.label == "Start or update detailed assessment"
+        ).click().run()
+        next(
+            item for item in app.button
+            if item.label == "Run preliminary assessment"
+        ).click().run()
+        self.assertEqual(len(app.exception), 0)
+
+    def test_explicit_ai_action_renders_validated_mocked_response(self):
+        response = {
+            "summary": (
+                "This explanation reflects only the deterministic result and "
+                "recorded context."
+            ),
+            "why_relevant": (
+                "The selected route is associated with the support area recorded "
+                "for this assessment."
+            ),
+            "benefit_ids": ["BEN-ZED-BASE"],
+            "document_ids": ["DOC-ZED-UDYAM"],
+            "application_step_ids": ["STEP-ZED-PLEDGE"],
+            "source_ids": [
+                "SRC-ZED-SUBSIDY",
+                "SRC-ZED-FAQ",
+                "SRC-ZED-LEVELS",
+            ],
+        }
+
+        class FakeProvider:
+            def explain(self, context):
+                self.context = context
+                return response
+
+            def answer_follow_up(self, context, question):
+                raise AssertionError("This test submits no follow-up question.")
+
+        fake_provider = FakeProvider()
+        with patch(
+            "scheme_navigator.ui.GroqChatCompletionProvider.from_environment",
+            return_value=fake_provider,
+        ) as provider_factory:
+            with patch("scheme_navigator.groq_provider.urlopen") as mocked_urlopen:
+                app = AppTest.from_file(str(APP_PATH)).run()
+                next(
+                    item for item in app.text_input
+                    if item.label == "What does the business make or sell?"
+                ).set_value("synthetic garment maker")
+                next(
+                    item for item in app.selectbox
+                    if item.label == "What kind of support are you exploring?"
+                ).set_value("Certification support")
+                next(
+                    item for item in app.button
+                    if item.label == "Save profile and find relevant schemes"
+                ).click().run()
+                next(
+                    item for item in app.selectbox
+                    if item.label == "Scheme to review"
+                ).set_value("IN-CENTRAL-003")
+                next(
+                    item for item in app.button
+                    if item.label == "Open scheme details"
+                ).click().run()
+                next(
+                    item for item in app.button
+                    if item.label == "Start or update detailed assessment"
+                ).click().run()
+                [
+                    item for item in app.selectbox
+                    if item.label == "Is the business mainly engaged in manufacturing?"
+                ][-1].set_value("Yes")
+                next(
+                    item for item in app.selectbox
+                    if item.label == "Does the business report a valid Udyam registration?"
+                ).set_value("Yes")
+                next(
+                    item for item in app.button
+                    if item.label == "Run preliminary assessment"
+                ).click().run()
+
+                self.assertEqual(len(app.exception), 0)
+                provider_factory.assert_not_called()
+                next(
+                    item for item in app.checkbox
+                    if item.label.startswith("I confirm I selected a Groq Free-tier model")
+                ).set_value(True).run()
+                next(
+                    item for item in app.button
+                    if item.label == "Generate AI explanation"
+                ).click().run()
+
+        self.assertEqual(len(app.exception), 0)
+        provider_factory.assert_called_once()
+        mocked_urlopen.assert_not_called()
+        self.assertTrue(any(
+            "AI-generated explanation" in item.value
+            for item in app.markdown
+        ))
+        self.assertTrue(any(
+            "Verified catalogue benefits referenced" in item.value
+            for item in app.markdown
+        ))
+        self.assertTrue(any(
+            "Overall result: Potential match" in item.value
+            for item in app.markdown
+        ))
+
+    def test_startup_assessment_and_missing_key_ai_action_never_call_groq(self):
+        with patch.dict(
+            os.environ,
+            {"GROQ_API_KEY": "", "GROQ_MODEL": ""},
+        ):
+            with patch("scheme_navigator.groq_provider.urlopen") as mocked_urlopen:
+                app = AppTest.from_file(str(APP_PATH)).run()
+                next(
+                    item for item in app.text_input
+                    if item.label == "What does the business make or sell?"
+                ).set_value("synthetic garment maker")
+                next(
+                    item for item in app.selectbox
+                    if item.label == "What kind of support are you exploring?"
+                ).set_value("Certification support")
+                next(
+                    item for item in app.button
+                    if item.label == "Save profile and find relevant schemes"
+                ).click().run()
+                next(
+                    item for item in app.selectbox
+                    if item.label == "Scheme to review"
+                ).set_value("IN-CENTRAL-003")
+                next(
+                    item for item in app.button
+                    if item.label == "Open scheme details"
+                ).click().run()
+                next(
+                    item for item in app.button
+                    if item.label == "Start or update detailed assessment"
+                ).click().run()
+                [
+                    item for item in app.selectbox
+                    if item.label == "Is the business mainly engaged in manufacturing?"
+                ][-1].set_value("Yes")
+                next(
+                    item for item in app.selectbox
+                    if item.label == "Does the business report a valid Udyam registration?"
+                ).set_value("Yes")
+                next(
+                    item for item in app.button
+                    if item.label == "Run preliminary assessment"
+                ).click().run()
+
+                self.assertEqual(len(app.exception), 0)
+                self.assertTrue(any(
+                    item.label.startswith("I confirm I selected a Groq Free-tier model")
+                    for item in app.checkbox
+                ))
+                next(
+                    item for item in app.checkbox
+                    if item.label.startswith("I confirm I selected a Groq Free-tier model")
+                ).set_value(True).run()
+                next(
+                    item for item in app.button
+                    if item.label == "Generate AI explanation"
+                ).click().run()
+
+                self.assertEqual(len(app.exception), 0)
+                self.assertTrue(any(
+                    "Deterministic fallback" in item.value
+                    for item in app.markdown
+                ))
+                self.assertTrue(any(
+                    "Overall result: Potential match" in item.value
+                    for item in app.markdown
+                ))
+                mocked_urlopen.assert_not_called()
+
     def test_empty_discovery_submission_shows_input_error_without_stale_results(self):
         app = AppTest.from_file(str(APP_PATH)).run()
         next(
@@ -176,6 +376,12 @@ class AppSmokeTests(unittest.TestCase):
             item for item in app.text_input
             if item.label == "Enabling go-ahead date (optional, YYYY-MM-DD)"
         ).set_value("2026-02-30")
+        app.session_state["latest_ai_explanation"] = Explanation(
+            text="old explanation",
+            source_ids=(),
+            mode="deterministic_fallback",
+        )
+        app.session_state["latest_ai_follow_up"] = FollowUpAnswer("old follow-up")
         next(
             item for item in app.button
             if item.label == "Run preliminary assessment"
@@ -186,6 +392,64 @@ class AppSmokeTests(unittest.TestCase):
             for item in app.error
         ))
         self.assertNotIn("Preliminary assessment", [item.value for item in app.subheader])
+        for key in (
+            "latest_assessment",
+            "latest_profile_for_assessment",
+            "latest_ai_explanation",
+            "latest_ai_follow_up",
+        ):
+            self.assertIsNone(app.session_state.get(key))
+
+    def test_selecting_a_different_scheme_clears_assessment_and_ai_state(self):
+        app = AppTest.from_file(str(APP_PATH)).run()
+        self._complete_pmmy_assessment(app)
+        self.assertEqual(
+            app.session_state["latest_assessment"]["scheme_id"],
+            "IN-CENTRAL-001",
+        )
+        app.session_state["latest_ai_explanation"] = Explanation(
+            text="previous scheme explanation",
+            source_ids=(),
+            mode="deterministic_fallback",
+        )
+        app.session_state["latest_ai_follow_up"] = FollowUpAnswer(
+            "previous scheme follow-up"
+        )
+
+        next(
+            item for item in app.selectbox
+            if item.label == "Scheme to review"
+        ).set_value("IN-CENTRAL-002").run()
+
+        for key in (
+            "latest_assessment",
+            "latest_profile_for_assessment",
+            "latest_ai_explanation",
+            "latest_ai_follow_up",
+        ):
+            self.assertIsNone(app.session_state.get(key))
+        self.assertFalse(app.session_state["assessment_started"])
+        self.assertNotIn("Preliminary assessment", [item.value for item in app.subheader])
+
+    def test_rerendering_the_same_scheme_preserves_valid_assessment_and_ai_state(self):
+        app = AppTest.from_file(str(APP_PATH)).run()
+        self._complete_pmmy_assessment(app)
+        assessment = app.session_state["latest_assessment"]
+        explanation = Explanation(
+            text="current explanation",
+            source_ids=(),
+            mode="deterministic_fallback",
+        )
+        follow_up = FollowUpAnswer("current follow-up")
+        app.session_state["latest_ai_explanation"] = explanation
+        app.session_state["latest_ai_follow_up"] = follow_up
+
+        app.run()
+
+        self.assertEqual(app.session_state["latest_assessment"], assessment)
+        self.assertEqual(app.session_state["latest_ai_explanation"], explanation)
+        self.assertEqual(app.session_state["latest_ai_follow_up"], follow_up)
+        self.assertIn("Preliminary assessment", [item.value for item in app.subheader])
 
     def test_pmmy_loan_route_keeps_activity_unknown_and_shows_amount_band(self):
         app = AppTest.from_file(str(APP_PATH)).run()

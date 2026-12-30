@@ -1,0 +1,35 @@
+[
+  {
+    "case_id": "zed-potential-match",
+    "scheme_id": "IN-CENTRAL-003",
+    "profile": {
+      "activity": "synthetic garment maker",
+      "manufacturing": true,
+      "udyam": true
+    },
+    "expected_outcome": "Potential match"
+  },
+  {
+    "case_id": "karnataka-more-information",
+    "scheme_id": "KA-STATE-002",
+    "profile": {
+      "activity": "synthetic manufacturer planning expansion",
+      "state": "Karnataka",
+      "enterprise_size": "Small",
+      "enterprise_size_verified": true,
+      "manufacturing": true,
+      "investment_stage": "Expansion / modernisation with additional new assets"
+    },
+    "expected_outcome": "More information needed"
+  },
+  {
+    "case_id": "zed-not-a-match",
+    "scheme_id": "IN-CENTRAL-003",
+    "profile": {
+      "activity": "synthetic service business",
+      "manufacturing": false,
+      "udyam": true
+    },
+    "expected_outcome": "Not a match on known criteria"
+  }
+]

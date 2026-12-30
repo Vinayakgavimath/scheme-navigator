@@ -34,9 +34,28 @@ Karnataka site, activity, project, milestone, and asset records are captured for
 
 The knowledge-base source dates and verification statuses are research metadata, not proof that every claim is current or officially established. Check each record and its linked official source before relying on it.
 
-## Deterministic results and explanations
+## Deterministic results and optional AI explanations
 
-The rules engine is the sole authority for condition statuses. Missing, stale, unresolved, or insufficient evidence remains Unknown; a self-reported answer is not represented as a platform-verified fact. Explanations use deterministic templates. The repository has an unused constrained-provider interface, but the application does not configure or call an AI provider. Free-text explanations cannot override results or add unsupported evidence.
+The rules engine remains the sole authority for scheme outcomes and condition statuses. Missing, stale, unresolved, or insufficient evidence remains Unknown; a self-reported answer is not represented as platform-verified. The deterministic explanation is always available.
+
+An optional Groq Chat Completions explanation and selected-scheme follow-up are available only after the user clicks the corresponding action and confirms Free-tier use. AI output cannot change the displayed result or condition states. The app validates its structured response, limits cited benefits/documents/steps to verified catalogue records, rejects unknown source IDs and model-generated URLs, and renders source links from the catalogue. Unverified catalogue records remain explicitly marked and are not presented as confirmed. Invalid output, unavailable keys/models, quota/rate limits, timeouts, or provider outages fall back to deterministic text; there is one request per user action, with no retry loop, paid fallback, model switching, web search, or tools.
+
+### Configure Groq Free tier (optional)
+
+No API key or model is required to run the application or its tests. The Groq client uses Python's standard library; no SDK or extra dependency is installed.
+
+1. Create a Groq account and API key in the [Groq Console](https://console.groq.com/keys). Keep the key in a password manager and configure it as the `GROQ_API_KEY` environment variable through your operating system's user environment settings. Do not put it in source, a committed `.env`, Streamlit session state, logs, screenshots, or exports. The app reads it only when an AI action is clicked.
+2. Check the current model list and your account's usage/limits in the [Groq supported models documentation](https://console.groq.com/docs/models) and Groq Console. Set `GROQ_MODEL` to the exact model ID that is currently available to your Free account. Scheme Navigator intentionally has no default model and does not determine whether an account/model is free; verify this yourself and do not enable paid billing.
+3. Optionally set `GROQ_API_BASE_URL`. It defaults to `https://api.groq.com/openai/v1`; custom paths must remain on the official `api.groq.com` HTTPS host.
+4. Start a new PowerShell session after setting the user environment variables, then run:
+
+```powershell
+streamlit run app.py
+```
+
+In the app, confirm that you selected a Free-tier model before generating an explanation or asking a follow-up. Free-tier model availability, rate limits, and quotas are account/model-specific and can change. Scheme Navigator never configures billing or automatic upgrades. Without a key, the ordinary application remains fully usable and AI actions show deterministic fallback.
+
+The explicit AI action sends only the selected scheme's assessment outcome and conditions, rule-used profile facts, relevant catalogue records and source metadata, plus the follow-up question if one was submitted. It excludes unrelated profile fields, applicant evidence descriptions/references, full profile exports, and session history. No request is made during startup, discovery, assessment evaluation, or ordinary rendering. Do not include personal or confidential details in a follow-up.
 
 ## Privacy and data handling
 
@@ -73,7 +92,7 @@ Start the application for a manual checkpoint:
 streamlit run app.py
 ```
 
-Automated coverage includes PMMY amount boundaries and conditional Tarun Plus repayment, ZED self-report disclosure, CGTMSE limitations and Unknown states, Karnataka disputed-rule boundaries, structured profile validation, suppressed IPR, assessment replay, constrained explanation output, source/evidence coverage across user-facing catalogue claims, and Streamlit scenario, empty-input, validation-error, export, and result-rendering paths.
+Automated coverage includes PMMY amount boundaries and conditional Tarun Plus repayment, ZED self-report disclosure, CGTMSE limitations and Unknown states, Karnataka disputed-rule boundaries, structured profile validation, suppressed IPR, assessment replay, source/evidence coverage across user-facing catalogue claims, mocked Groq structured output/fallback/security cases, and Streamlit scenario, empty-input, validation-error, export, and result-rendering paths. No automated test makes a live provider request. `tests/data/ai_explanation_scenarios.json` contains synthetic Potential match, More information needed, and Not a match cases; it is an engineering regression dataset, not real-user validation.
 
 ## Project structure
 
@@ -83,7 +102,8 @@ Automated coverage includes PMMY amount boundaries and conditional Tarun Plus re
 - `scheme_navigator/assessment.py`: selected-scheme details and assessment orchestration.
 - `scheme_navigator/engine.py`: deterministic three-state eligibility evaluation.
 - `scheme_navigator/assessment_record.py`, `release.py`: explicit minimized export, release hashes, and replay.
-- `scheme_navigator/explanations.py`: deterministic explanation and constrained, disabled-by-default provider interface.
+- `scheme_navigator/explanations.py`: minimized grounded context, deterministic explanation, structured response validation, source validation, and follow-up refusal/fallback behavior.
+- `scheme_navigator/groq_provider.py`: optional one-request Groq client using `urllib`; it requires explicit API-key and model configuration and has no model or provider fallback.
 - `scheme_navigator/ui.py`: Streamlit profile, discovery, details, and assessment components.
 - `scheme_navigator/knowledge_base/`: catalogue, schemas, and immutable releases.
 - `tests/`: catalogue, rules, profile, discovery, assessment, explanation, and UI tests.
@@ -91,4 +111,4 @@ Automated coverage includes PMMY amount boundaries and conditional Tarun Plus re
 
 ## Known limitations
 
-No live Udyam, ZED, CGTMSE MLI, or Karnataka zone lookup is configured. Claim-level verification remains separate from the source record's overall freshness/verification status; structural validation does not upgrade either status. PMMY activity classification, detailed CGTMSE facility/borrower criteria, and disputed Karnataka policy interpretations require further official-source review. No live AI provider is connected.
+No live Udyam, ZED, CGTMSE MLI, or Karnataka zone lookup is configured. Claim-level verification remains separate from the source record's overall freshness/verification status; structural validation does not upgrade either status. PMMY activity classification, detailed CGTMSE facility/borrower criteria, and disputed Karnataka policy interpretations require further official-source review. AI can still produce inaccurate language despite structured validation; deterministic results and catalogue records remain authoritative, and users must inspect official sources. The app cannot verify Groq plan/billing status or guarantee current Free-tier availability. No live API request has been validated as part of this implementation.

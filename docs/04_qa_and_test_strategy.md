@@ -22,8 +22,17 @@ Catalogue tests validate source/rule references, duplicate IDs, claim evidence, 
 14. Retail seeking a ₹5 lakh working-capital loan: discovery suggests loan routes without eligibility labels.
 15. Garment manufacturer seeking machinery support: ZED may be suggested, but certification/portal status is not inferred.
 16. Small manufacturer planning expansion: Karnataka remains a conditional route; project/site/asset data do not resolve blocked policy interpretations.
-17. Provider output that changes a status or invents a source is rejected; deterministic explanation is shown.
+17. Provider output that changes a status, selects an unverified claim, invents a source/URL, or includes malformed structured data is rejected; deterministic explanation is shown.
 18. Exported assessment record contains only selected-scheme rule inputs, passes hash/schema validation, and replays to the same rule outcomes.
+19. Groq calls occur only after an explicit UI action and Free-tier confirmation; missing configuration, HTTP 429, and timeout use fallback without retries.
+20. A follow-up question with no verified catalogue basis is refused with the catalogue-not-established response.
+
+## Optional AI explanation verification
+- Provider interactions are mocked in all automated tests; tests never issue live API calls.
+- Validate structured fields, condition-state preservation, verified benefit/document/step references, source-ID allowlists, and rejection of model-supplied URLs.
+- Confirm missing API configuration and provider failures preserve the deterministic outcome and explanation.
+- `tests/data/ai_explanation_scenarios.json` records synthetic Potential match, More information needed, and Not a match engine outcomes. It is a regression fixture only, not real-user validation or a factual quality benchmark.
+- AI output quality beyond the enforceable structural and reference checks has not been validated with users. Users must review catalogue sources; deterministic outcomes are never delegated to the model.
 
 ## Manual review checklist
 - Check every rule against the latest official source.
