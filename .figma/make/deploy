@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+pnpm --dir make-prototype build
+exec figma make deploy --build-dir make-prototype/dist

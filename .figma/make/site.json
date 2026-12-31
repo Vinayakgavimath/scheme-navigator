@@ -1,0 +1,7 @@
+{
+  "title": "Scheme Navigator",
+  "description": "An independent prototype for exploring government support schemes for Indian small businesses.",
+  "language": "en-IN",
+  "robots": { "index": false },
+  "accessibility": { "addBypassLinks": false, "ignoreReducedMotion": false }
+}

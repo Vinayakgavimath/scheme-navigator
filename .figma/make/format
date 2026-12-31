@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec make-prototype/node_modules/.bin/oxfmt "$@"
