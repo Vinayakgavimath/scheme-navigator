@@ -953,7 +953,11 @@ function followRoute(event: MouseEvent<HTMLAnchorElement>) {
   window.dispatchEvent(new Event('popstate'));
 }
 function getRoute() {
-  return window.location.hash.slice(1) || (window.location.pathname.replace(/\/$/,'')===pmmyPath ? 'scheme/mudra' : 'schemes');
+  const hashRoute = window.location.hash.slice(1);
+  if (hashRoute) return hashRoute;
+  const pathname = window.location.pathname.replace(/\/$/,'') || '/';
+  if (pathname === pmmyPath) return 'scheme/mudra';
+  return pathname === '/' ? 'home' : 'schemes';
 }
 function ScenarioPicker({value,onChange,sample}: {value:string;onChange:(id:string)=>void;sample:boolean}) {
   return <section className={`${surface} mb-4 flex flex-wrap items-center justify-between gap-3 p-4`} aria-label="Discovery profile">
