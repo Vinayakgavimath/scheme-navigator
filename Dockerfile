@@ -1,8 +1,10 @@
+
 FROM node:22-slim AS frontend
 WORKDIR /app/make-prototype
 COPY make-prototype/package.json make-prototype/pnpm-lock.yaml ./
 RUN corepack enable && corepack pnpm install --frozen-lockfile
 COPY make-prototype/ ./
+COPY .figma/ /app/.figma/
 RUN corepack pnpm run build
 
 FROM python:3.13-slim AS runtime
