@@ -1,0 +1,6 @@
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+make-prototype/node_modules
+make-prototype/dist

@@ -379,6 +379,85 @@ class APIContractTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertNotIn("access-control-allow-origin", headers)
 
+    def test_explanation_requires_explicit_confirmation_and_returns_deterministic_fallback(self):
+        status, _, body = asgi_request(
+            "POST",
+            "/api/v1/assessments/IN-CENTRAL-003/explanation",
+            {
+                "profile": typed_profile(manufacturing=True, udyam=True),
+                "free_tier_confirmed": False,
+            },
+        )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(body["mode"], "deterministic")
+        self.assertIn("scheme_id", body)
+        self.assertIn("assessment_outcome", body)
+        self.assertIn("conditions_unknown", body)
+
+    def test_follow_up_disabled_returns_safe_deterministic_fallback(self):
+        status, _, body = asgi_request(
+            "POST",
+            "/api/v1/assessments/IN-CENTRAL-003/follow-up",
+            {
+                "profile": typed_profile(manufacturing=True, udyam=True),
+                "question": "What documents are listed?",
+                "free_tier_confirmed": False,
+            },
+        )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(body["mode"], "deterministic_fallback")
+        self.assertEqual(body["text"], "The catalogue does not currently establish this answer.")
+        self.assertEqual(body["source_ids"], [])
+        self.assertIn("Free-tier", body["fallback_reason"])
+
+    def test_assessment_record_export_recomputes_and_serializes_server_result(self):
+        status, _, body = asgi_request(
+            "POST",
+            "/api/v1/assessment-records",
+            {
+                "scheme_id": "IN-CENTRAL-003",
+                "profile": typed_profile(manufacturing=True, udyam=True),
+            },
+        )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(body["record"]["scheme_id"], "IN-CENTRAL-003")
+        self.assertIn("record_sha256", body["record"])
+        self.assertIn('"record_sha256"', body["serialized"])
+        self.assertNotIn("activity", body["record"]["profile"]["answers"])
+
+    def test_assessment_record_replay_rejects_tampering_and_accepts_valid_record(self):
+        create_status, _, created = asgi_request(
+            "POST",
+            "/api/v1/assessment-records",
+            {
+                "scheme_id": "IN-CENTRAL-003",
+                "profile": typed_profile(manufacturing=True, udyam=True),
+            },
+        )
+        self.assertEqual(create_status, 200)
+
+        replay_status, _, replayed = asgi_request(
+            "POST",
+            "/api/v1/assessment-records/replay",
+            {"record": created["record"]},
+        )
+        tampered = json.loads(json.dumps(created["record"]))
+        tampered["assessment"]["outcome"] = "More information needed"
+
+        tampered_status, _, tampered_body = asgi_request(
+            "POST",
+            "/api/v1/assessment-records/replay",
+            {"record": tampered},
+        )
+
+        self.assertEqual(replay_status, 200)
+        self.assertEqual(replayed["replayed"]["scheme_id"], "IN-CENTRAL-003")
+        self.assertEqual(tampered_status, 422)
+        self.assertEqual(tampered_body["error"]["code"], "record_rejected")
+
 
 if __name__ == "__main__":
     unittest.main()

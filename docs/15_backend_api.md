@@ -186,3 +186,48 @@ The API does not accept a client-supplied outcome or condition list. Assessment
 records, release snapshots, deterministic replay, and the Groq provider remain
 in their existing Python modules and are not exposed as HTTP endpoints in this
 stage.
+
+### `POST /api/v1/assessments/{scheme_id}/explanation`
+
+Accepts `profile` and `free_tier_confirmed`. The route scheme ID is the
+canonical backend ID. The endpoint recomputes the assessment server-side and
+calls the existing explanation layer only when confirmation is explicitly true.
+When Groq is disabled or unavailable, it returns the deterministic explanation
+with `mode: "deterministic"` or `"deterministic_fallback"`.
+
+### `POST /api/v1/assessments/{scheme_id}/follow-up`
+
+Accepts `profile`, `question`, and `free_tier_confirmed`. Questions are bounded
+to 500 characters. The existing provider and follow-up validator remain the only
+source of AI answers and source citations.
+
+### `POST /api/v1/assessment-records`
+
+Accepts `scheme_id` and `profile`, recomputes the assessment, creates the
+existing minimized and hash-signed record, and returns both the JSON record and
+its serialized export. It does not persist the record or applicant profile.
+
+### `POST /api/v1/assessment-records/replay`
+
+Accepts `{ "record": ... }`. It uses the existing immutable release and evaluator
+compatibility checks. Invalid, tampered, mismatched, or incompatible records
+receive a structured 422 and are not replayed.
+
+## React development and production
+
+For same-origin development, run the API on port 8000 and Vite on port 8443:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn scheme_navigator.api:app --host 127.0.0.1 --port 8000
+corepack pnpm --dir make-prototype dev
+```
+
+Vite proxies `/api` to `http://127.0.0.1:8000`. Set
+`VITE_API_PROXY_TARGET` to replace that development target. Set
+`VITE_API_BASE_URL` only when the frontend must call a different origin.
+Production builds use relative `/api/v1` requests by default.
+
+The Docker build compiles React and starts Uvicorn for both API and
+`make-prototype/dist`. `render.yaml` provides a practical Render web-service
+configuration, but no external account or infrastructure is provisioned here.
+Set `GROQ_API_KEY` and `GROQ_MODEL` only as server-side environment secrets.

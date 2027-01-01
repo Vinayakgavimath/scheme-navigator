@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: scheme-navigator
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: GROQ_MODEL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

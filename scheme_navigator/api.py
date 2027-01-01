@@ -4,17 +4,33 @@ import json
 import logging
 import math
 import os
+from dataclasses import asdict
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+from starlette.routing import Mount
+from starlette.staticfiles import StaticFiles
 
 from .assessment import assess_selected, scheme_details
+from .assessment_record import (
+    AssessmentRecordError,
+    create_assessment_record,
+    replay_assessment,
+    serialize_assessment_record,
+)
 from .catalog import active_runtime_schemes, load_catalog
 from .discovery import SCHEME_SUPPORT_NEEDS, discover
 from .engine import EVALUATOR_VERSION
+from .explanations import (
+    ExplanationProviderError,
+    answer_follow_up,
+    explain_assessment,
+)
+from .groq_provider import GroqChatCompletionProvider
 from .profile import ProfileValidationError, normalize_profile
 
 
@@ -270,6 +286,136 @@ async def post_assessment(request):
     return JSONResponse(result)
 
 
+def _groq_provider_for_request(free_tier_confirmed):
+    if free_tier_confirmed is not True:
+        return None, "AI explanations require explicit Free-tier confirmation."
+    try:
+        return GroqChatCompletionProvider.from_environment(), ""
+    except ExplanationProviderError as error:
+        return None, str(error)
+
+
+def _explanation_payload(explanation):
+    payload = asdict(explanation)
+    payload["text"] = explanation.text
+    return payload
+
+
+async def post_assessment_explanation(request):
+    payload = await _read_json(request)
+    _require_keys(payload, {"profile", "free_tier_confirmed"})
+    scheme_id = request.path_params["scheme_id"]
+    if type(payload["free_tier_confirmed"]) is not bool:
+        raise APIError(
+            422,
+            "invalid_confirmation",
+            "Free-tier confirmation must be an explicit Boolean.",
+        )
+    profile = _normalize_typed_profile(payload["profile"])
+    active_ids = {
+        scheme["id"] for scheme in active_runtime_schemes(CATALOG)
+    }
+    if scheme_id not in active_ids:
+        raise APIError(404, "scheme_not_found", "Active scheme not found.")
+    assessment = assess_selected(profile, scheme_id, catalog=CATALOG)
+    provider, unavailable_reason = _groq_provider_for_request(
+        payload["free_tier_confirmed"]
+    )
+    explanation = explain_assessment(
+        assessment,
+        provider=provider,
+        enabled=payload["free_tier_confirmed"],
+        profile=profile,
+        catalog=CATALOG,
+        unavailable_reason=unavailable_reason,
+    )
+    return JSONResponse(_explanation_payload(explanation))
+
+
+async def post_assessment_follow_up(request):
+    payload = await _read_json(request)
+    _require_keys(
+        payload,
+        {"profile", "question", "free_tier_confirmed"},
+    )
+    scheme_id = request.path_params["scheme_id"]
+    if type(payload["free_tier_confirmed"]) is not bool:
+        raise APIError(
+            422,
+            "invalid_confirmation",
+            "Free-tier confirmation must be an explicit Boolean.",
+        )
+    if not isinstance(payload["question"], str):
+        raise APIError(422, "invalid_question", "Question must be a string.")
+    profile = _normalize_typed_profile(payload["profile"])
+    active_ids = {
+        scheme["id"] for scheme in active_runtime_schemes(CATALOG)
+    }
+    if scheme_id not in active_ids:
+        raise APIError(404, "scheme_not_found", "Active scheme not found.")
+    assessment = assess_selected(profile, scheme_id, catalog=CATALOG)
+    provider, unavailable_reason = _groq_provider_for_request(
+        payload["free_tier_confirmed"]
+    )
+    answer = answer_follow_up(
+        assessment,
+        payload["question"],
+        provider=provider,
+        enabled=payload["free_tier_confirmed"],
+        profile=profile,
+        catalog=CATALOG,
+        unavailable_reason=unavailable_reason,
+    )
+    return JSONResponse(asdict(answer))
+
+
+async def post_assessment_record(request):
+    payload = await _read_json(request)
+    _require_keys(payload, {"scheme_id", "profile"})
+    scheme_id = payload["scheme_id"]
+    if not isinstance(scheme_id, str) or not scheme_id:
+        raise APIError(422, "invalid_scheme_id", "A canonical scheme ID is required.")
+    profile = _normalize_typed_profile(payload["profile"])
+    active_ids = {
+        scheme["id"] for scheme in active_runtime_schemes(CATALOG)
+    }
+    if scheme_id not in active_ids:
+        raise APIError(404, "scheme_not_found", "Active scheme not found.")
+    assessment = assess_selected(profile, scheme_id, catalog=CATALOG)
+    try:
+        record = create_assessment_record(profile, assessment, catalog=CATALOG)
+        serialized = serialize_assessment_record(record)
+    except (AssessmentRecordError, ValueError):
+        raise APIError(
+            500,
+            "record_creation_failed",
+            "A safe assessment record could not be created.",
+        ) from None
+    return JSONResponse({
+        "record": record,
+        "serialized": serialized,
+    })
+
+
+async def post_assessment_record_replay(request):
+    payload = await _read_json(request)
+    _require_keys(payload, {"record"})
+    record = payload["record"]
+    if not isinstance(record, dict):
+        raise APIError(422, "invalid_record", "Record must be a JSON object.")
+    try:
+        replayed = replay_assessment(record)
+    except AssessmentRecordError:
+        raise APIError(
+            422,
+            "record_rejected",
+            "The assessment record is invalid, incompatible, or not reproducible.",
+        ) from None
+    return JSONResponse({
+        "replayed": replayed,
+    })
+
+
 def _cors_origins():
     raw_origins = os.environ.get("SCHEME_NAVIGATOR_CORS_ORIGINS", "")
     origins = []
@@ -299,15 +445,44 @@ def _cors_origins():
     return list(dict.fromkeys(origins))
 
 
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "make-prototype" / "dist"
+
+
+app_routes = [
+    Route("/api/v1/health", health, methods=["GET"]),
+    Route("/api/v1/schemes", list_schemes, methods=["GET"]),
+    Route("/api/v1/schemes/{scheme_id:str}", get_scheme, methods=["GET"]),
+    Route("/api/v1/discovery", post_discovery, methods=["POST"]),
+    Route("/api/v1/assessments", post_assessment, methods=["POST"]),
+    Route(
+        "/api/v1/assessments/{scheme_id:str}/explanation",
+        post_assessment_explanation,
+        methods=["POST"],
+    ),
+    Route(
+        "/api/v1/assessments/{scheme_id:str}/follow-up",
+        post_assessment_follow_up,
+        methods=["POST"],
+    ),
+    Route(
+        "/api/v1/assessment-records",
+        post_assessment_record,
+        methods=["POST"],
+    ),
+    Route(
+        "/api/v1/assessment-records/replay",
+        post_assessment_record_replay,
+        methods=["POST"],
+    ),
+]
+if FRONTEND_DIST.is_dir():
+    app_routes.append(
+        Mount("/", app=StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
+    )
+
 app = Starlette(
     debug=False,
-    routes=[
-        Route("/api/v1/health", health, methods=["GET"]),
-        Route("/api/v1/schemes", list_schemes, methods=["GET"]),
-        Route("/api/v1/schemes/{scheme_id:str}", get_scheme, methods=["GET"]),
-        Route("/api/v1/discovery", post_discovery, methods=["POST"]),
-        Route("/api/v1/assessments", post_assessment, methods=["POST"]),
-    ],
+    routes=app_routes,
     exception_handlers={
         APIError: _api_error_handler,
         404: _http_error_handler,

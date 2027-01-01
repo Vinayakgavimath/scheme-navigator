@@ -1,3 +1,5 @@
+import type { AssessmentResult } from './api';
+
 export const needs = ['Working capital', 'Machinery and equipment', 'Technology upgrades', 'Quality certification', 'Business expansion', 'Intellectual property support'];
 export const supportTypes = {
   Loans: 'Business loans',
@@ -68,46 +70,70 @@ export function intendedFor(scheme: Scheme) {
 }
 const recordedProjectLocation = (p: Profile) => p.investmentPlanned==='Yes' && provided(p.investmentLocation) ? p.investmentLocation.trim() : '';
 
+const canonicalSchemeIds: Record<string, string> = {
+  mudra: 'IN-CENTRAL-001',
+  cgtmse: 'IN-CENTRAL-002',
+  zed: 'IN-CENTRAL-003',
+  micro: 'KA-STATE-001',
+  small: 'KA-STATE-002',
+};
+let assessmentCache = new Map<string, AssessmentResult>();
+
+export function setAssessmentCache(results: AssessmentResult[]) {
+  assessmentCache = new Map(results.map(result => [result.scheme_id, result]));
+}
+
+export function clearAssessmentCache() {
+  assessmentCache = new Map();
+}
+
 export function assess(scheme: Scheme, profile: Profile) {
-  const rules = [...scheme.rules];
-  if (scheme.jurisdiction === 'Karnataka Government') {
-    if (profile.investmentPlanned==='No') {
-      rules.push({label:'Industrial investment to assess',key:'investmentPlanned',accept:is('Yes'),note:'You reported no planned business investment. There is no declared project to assess against this capital subsidy’s conditions.'});
-    }
-    const locationIndex = rules.findIndex(rule=>rule.label==='Project location under the policy');
-    if (locationIndex!==-1 && profile.investmentPlanned==='Yes') {
-      const location = rules[locationIndex];
-      rules[locationIndex] = {...location,key:'investmentLocation',note:recordedProjectLocation(profile)
-        ? 'The project location is recorded as provided. The Karnataka authority still needs to confirm whether the site meets the policy’s location requirements.'
-        : location.note};
-    }
-    const investment = rules.find(rule=>rule.label==='Investment conditions and timing');
-    const missing = [
-      !nonNegativeAmount(profile.investment) && 'amount',
-      !provided(profile.investmentPurpose) && 'purpose',
-      !provided(profile.timing) && 'timeframe',
-      !provided(profile.investmentStatus) && 'status',
-      !provided(profile.investmentAsset) && 'investment type',
-    ].filter(Boolean);
-    const investmentNote = profile.investmentPlanned==='Yes'
-      ? (missing.length ? `Not provided: ${missing.join(', ')}.` : 'Your investment details are recorded.')
-      : profile.investmentPlanned==='No' ? 'You reported no planned business investment.' : 'Your investment plans are not confirmed.';
-    if (investment) rules[rules.indexOf(investment)] = {...investment,note:`${investmentNote} The Karnataka authority still needs to confirm eligible costs, dates and other investment conditions.`};
+  const result = assessmentCache.get(canonicalSchemeIds[scheme.id] ?? scheme.id);
+  if (!result) {
+    return {
+      rows: [{
+        label: 'Backend assessment',
+        value: '',
+        key: undefined,
+        note: 'Waiting for the Scheme Navigator API assessment.',
+        state: 'Unknown' as const,
+      }],
+      status: 'more' as Status,
+    };
   }
-  if (scheme.id === 'mudra' && profile.loan === 'Yes') {
-    const amount = Number(profile.amount);
-    const category = amount > 0 ? pmmyLoanCategories.find(entry => amount <= entry.maxAmount) : undefined;
-    const note = category ? `Your requested amount falls under the ${category.name} category. This checks the amount range only, not loan eligibility or approval.` : amount > 0 ? 'Your requested amount is above the published PMMY loan ranges.' : 'Provide the amount you intend to borrow so we can check the applicable loan range.';
-    rules.push({label: 'Requested loan amount within programme categories', key: 'amount', accept: () => Boolean(category), note});
-    if (category?.name === 'Tarun Plus') rules.push({label: 'Earlier Tarun loan successfully repaid', key: 'tarun', accept: is('Repaid in full'), note: tarunPlusRequirement});
-  }
-  const rows = rules.map(({label, key, note, accept, fixed}) => {
-    const supplied = key ? profile[key].trim() : '';
-    const value = !provided(supplied) || (key === 'amount' && !positiveAmount(supplied)) || (key === 'taluk' && !provided(profile.district)) ? '' : supplied;
-    const state = fixed ?? (!value || (key === 'operation' && value === 'Other') ? 'Unknown' : accept?.(value) ? 'Satisfied' : 'Not satisfied');
-    return { label, value, key, note: value && (key==='size' || key==='udyam') ? `${note} This check uses your declaration, not official Udyam verification.` : note, state };
+  const fieldMap: Record<string, FieldKey> = {
+    enterprise_size:'size',
+    enterprise_size_verified:'size',
+    udyam:'udyam',
+    manufacturing:'operation',
+    income_generating:'operation',
+    state:'state',
+    loan_amount_lakh:'amount',
+    prior_tarun_repaid:'tarun',
+    participating_lender:'loan',
+    industrial_activity:'operation',
+    investment_stage:'investmentPlanned',
+    qualifying_new_assets:'investmentAsset',
+    zone_confirmed:'taluk',
+    guidelines_verified:'timing',
+  };
+  const rows = result.conditions.map(condition => {
+    const fieldId=condition.input_facts.find(fact=>fieldMap[fact.field_id])?.field_id;
+    const key=fieldId ? fieldMap[fieldId] : undefined;
+    const value=key ? (key==='amount' ? profile.amount : profile[key]) : '';
+    return {
+      label: condition.label,
+      value,
+      key,
+      note: condition.reason ?? condition.uncertainty_reason ?? 'No additional detail was returned.',
+      state: condition.status as 'Satisfied' | 'Not satisfied' | 'Unknown',
+    };
   });
-  const status: Status = rows.some(r => r.state === 'Not satisfied') ? 'no' : rows.some(r => r.state === 'Unknown') ? 'more' : 'match';
+  const status: Status = result.outcome === 'Potential match'
+    ? 'match'
+    : result.outcome === 'Not a match on known criteria'
+      ? 'no'
+      : 'more';
   return {rows, status};
 }
 

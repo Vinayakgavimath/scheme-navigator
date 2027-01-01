@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from 'react';
-import { assess, blankProfile, classificationSource, demoScenarios, disclaimer, discoveryContext, discoveryGuidance, discoveryPriority, faq, industrialLocationContext, intendedFor, isPrimaryDiscovery, needs, pmmyAuthority, pmmyLoanCategories, pmmySources, provided, relevance, sampleProfile, schemes, sourceNotice, sourceVerification, statusLabels, steps, supportTypes, tarunPlusRequirement, verificationLabels, type FieldKey, type Profile, type Scheme, type Status } from './schemes';
+import { assess, blankProfile, classificationSource, demoScenarios, disclaimer, discoveryContext, discoveryGuidance, discoveryPriority, faq, industrialLocationContext, intendedFor, isPrimaryDiscovery, needs, pmmyAuthority, pmmyLoanCategories, pmmySources, provided, relevance, sampleProfile, schemes, setAssessmentCache, sourceNotice, sourceVerification, statusLabels, steps, supportTypes, tarunPlusRequirement, verificationLabels, type FieldKey, type Profile, type Scheme, type Status } from './schemes';
 import { karnatakaDistricts, talukOptions } from './karnataka';
+import { api, SchemeNavigatorApiError, type AssessmentResult, type FollowUpResult, type ExplanationResult, type SchemeDetails, type SchemeSummary } from './api';
+import { canonicalSchemeId, supportNeedsForProfile, toTypedProfile } from './profileAdapter';
 
 const icons: Record<string, ReactNode> = {
   compass: <><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></>,
@@ -143,6 +145,25 @@ function Alert({children}: {children: ReactNode}) {
 }
 function Empty({title, text, action}: {title: string; text: string; action: ReactNode}) {
   return <div className={`${surface} flex flex-col items-center gap-3 p-8 text-center sm:p-12`}><span className="grid size-12 place-items-center rounded-xl bg-blue-50 text-brand"><Icon name="search"/></span><h3 className="text-lg font-bold">{title}</h3><p className="text-sm leading-6 text-muted">{text}</p>{action}</div>;
+}
+function useSchemeDetails(schemeId: string) {
+  const [details,setDetails] = useState<SchemeDetails | null>(null);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState('');
+  useEffect(()=>{
+    let active=true;
+    setLoading(true);
+    setError('');
+    api.scheme(canonicalSchemeId(schemeId)).then(value=>{
+      if(active)setDetails(value);
+    }).catch((reason: unknown)=>{
+      if(active)setError(reason instanceof SchemeNavigatorApiError ? reason.message : 'The scheme details could not be loaded.');
+    }).finally(()=>{
+      if(active)setLoading(false);
+    });
+    return ()=>{active=false;};
+  },[schemeId]);
+  return {details,loading,error};
 }
 function Progress({percent, label}: {percent: number; label: string}) {
   return <div className="h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-brand" style={{width: `${percent}%`}}/></div>;
@@ -542,12 +563,15 @@ const eligibilitySummary = {
   more:'Some conditions cannot be assessed yet. Missing information is not treated as a failed condition.',
   no:'At least one answer conflicts with a known condition. Check your answers or confirm the current rules with the official authority.',
 };
-function OfficialSources({scheme}: {scheme: Scheme}) {
+function OfficialSources({scheme,details,loading,error}: {scheme: Scheme;details:SchemeDetails|null;loading:boolean;error:string}) {
   const {date} = sourceVerification(scheme);
   return <Panel title="Official sources and information" sectionId="official-sources">
     <p>{sourceNotice}</p>
-    <dl className="mt-4 grid gap-3 rounded-lg bg-canvas p-3"><div><dt className="font-semibold text-navy">Government authority</dt><dd>{scheme.authority} · {scheme.jurisdiction}</dd></div><div><dt className="font-semibold text-navy">Source verification</dt><dd><VerificationIndicator scheme={scheme}/></dd></div><div><dt className="font-semibold text-navy">Last verified</dt><dd>{date ? formatDate(date) : 'Verification date unavailable'}</dd></div></dl>
-    <a target="_blank" rel="noreferrer" className={`${primary} mt-4 w-full`} href={scheme.official}>Visit Official Website <Icon name="external" size={16}/></a>
+    {loading && <p className="mt-3" role="status">Loading authoritative source records.</p>}
+    {error && <p className="mt-3" role="alert">{error}</p>}
+    <dl className="mt-4 grid gap-3 rounded-lg bg-canvas p-3"><div><dt className="font-semibold text-navy">Government authority</dt><dd>{details?.authority.name ?? scheme.authority} · {scheme.jurisdiction}</dd></div><div><dt className="font-semibold text-navy">Source verification</dt><dd><VerificationIndicator scheme={scheme}/></dd></div><div><dt className="font-semibold text-navy">Last verified</dt><dd>{date ? formatDate(date) : 'Verification date unavailable'}</dd></div></dl>
+    {details?.sources.map(source=><div key={source.id} className="mt-3 border-t border-line pt-3"><p className="font-semibold text-navy">{source.title}</p><p>{source.publisher} · Checked {source.checked_at}</p><a target="_blank" rel="noreferrer" className={textLink} href={source.official_url}>Open official source <Icon name="external" size={15}/></a></div>)}
+    <a target="_blank" rel="noreferrer" className={`${primary} mt-4 w-full`} href={details?.scheme.official_scheme_url ?? scheme.official}>Visit Official Website <Icon name="external" size={16}/></a>
     {scheme.guidelines === scheme.official ? <p className="mt-3">Use the official portal above to find the latest guidelines or notifications.</p> : <a target="_blank" rel="noreferrer" className={`${textLink} block py-2.5`} href={scheme.guidelines}>{scheme.id==='mudra' ? 'PMMY scheme information · Ministry of Finance' : 'Official guidelines or policy portal'} <span className="inline-flex align-middle"><Icon name="external" size={14}/></span></a>}
   </Panel>;
 }
@@ -576,12 +600,14 @@ const pmmyQuestions: Partial<Record<FieldKey,string>> = {
   amount:'How much do you intend to borrow?',
   tarun:'Have you successfully repaid an earlier Tarun loan?',
 };
-function PmmySources({scheme}: {scheme: Scheme}) {
+function PmmySources({scheme,details,loading,error}: {scheme: Scheme;details:SchemeDetails|null;loading:boolean;error:string}) {
   const {date} = sourceVerification(scheme);
   return <Panel title="Official sources and information" sectionId="official-sources">
     <dl className="grid gap-3 rounded-lg bg-canvas p-3"><div><dt className="font-semibold text-navy">Government authority</dt><dd>{pmmyAuthority}</dd></div><div><dt className="font-semibold text-navy">Information verification</dt><dd><VerificationIndicator scheme={scheme}/></dd></div><div><dt className="font-semibold text-navy">Last verified</dt><dd>{date ? formatDate(date) : 'Date unavailable'}</dd></div></dl>
     <p className="mt-3">Before acting, confirm current scheme terms with the official government source or a participating lender.</p>
-    <ul className="mt-3 divide-y divide-line">{pmmySources.map(source=><li className="py-2" key={source.url}><p className="font-semibold text-navy">{source.name}</p><p>{source.authority}</p><a className={textLink} target="_blank" rel="noreferrer" href={source.url} aria-label={`Open official source: ${source.name}`}>Open official source <Icon name="external" size={15}/></a></li>)}</ul>
+    {loading && <p className="mt-3" role="status">Loading authoritative source records.</p>}
+    {error && <p className="mt-3" role="alert">{error}</p>}
+    <ul className="mt-3 divide-y divide-line">{(details?.sources ?? pmmySources.map(source=>({id:source.url,publisher:source.authority,title:source.name,official_url:source.url,checked_at:'',relevant_section:null,verification_status:'needs_review'}))).map(source=><li className="py-2" key={source.id}><p className="font-semibold text-navy">{source.title}</p><p>{source.publisher}</p>{source.checked_at && <p>Checked {source.checked_at}</p>}<a className={textLink} target="_blank" rel="noreferrer" href={source.official_url} aria-label={`Open official source: ${source.title}`}>Open official source <Icon name="external" size={15}/></a></li>)}</ul>
     <details className="border-t border-line pt-1"><summary className="min-h-11 py-2 font-semibold text-blue-700">About this information</summary><p className="pb-1">Scheme information is based on published government sources. Scheme rules, lender requirements and application availability may change.</p></details>
   </Panel>;
 }
@@ -592,6 +618,7 @@ function PmmyOfficialLink() {
   return <a className={primary} target="_blank" rel="noreferrer" href={pmmySources[0].url}>Visit Official Website <Icon name="external" size={16}/></a>;
 }
 function PmmyDetails({scheme, profile, saved, save}: {scheme: Scheme; profile: Profile; saved: boolean; save: () => void}) {
+  const {details,loading,error}=useSchemeDetails(scheme.id);
   const {rows,status} = assess(scheme,profile);
   const hasWorkingCapitalNeed = profile.needs.includes(scheme.need);
   const unanswered = rows.filter(needsClarification);
@@ -651,6 +678,7 @@ function PmmyDetails({scheme, profile, saved, save}: {scheme: Scheme; profile: P
         <Panel title="Understand the loan categories" sectionId="loan-categories">
           <p className="mb-4">These are scheme-level loan categories. The actual amount offered depends on lender assessment and applicable conditions.</p>
           <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">{pmmyLoanCategories.map(({name,limit})=><div key={name} className="rounded-lg border border-line bg-canvas p-3.5"><dt className="font-bold text-navy">{name}</dt><dd className="mt-0.5 font-medium">{limit}</dd></div>)}</dl>
+          {details?.benefits.map(benefit=><p key={benefit.id} className="mt-3"><strong className="text-navy">{benefit.name}:</strong> {benefit.display_text}{benefit.uncertainty_note && ` ${benefit.uncertainty_note}`}</p>)}
           <p className="mt-3"><strong className="text-navy">Previous repayment:</strong> {tarunPlusRequirement}</p>
         </Panel>
         <Panel title="What you may need to prepare" sectionId="scheme-documents">
@@ -665,7 +693,7 @@ function PmmyDetails({scheme, profile, saved, save}: {scheme: Scheme; profile: P
           <p className="mt-3 border-t border-line pt-3">Scheme Navigator does not approve loans, submit applications or guarantee funding.</p>
         </Panel>
       </div>
-      <aside className="min-w-0 xl:sticky xl:top-5"><PmmySources scheme={scheme}/></aside>
+      <aside className="min-w-0 xl:sticky xl:top-5"><PmmySources scheme={scheme} details={details} loading={loading} error={error}/></aside>
     </div>
     <section className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-5 text-sm leading-6 text-navy sm:p-6"><h2 className="mb-2 text-lg font-bold">Before you proceed</h2><p>Scheme Navigator provides preliminary information based on the business information you provide. It does not make official eligibility decisions, approve loans, guarantee financial assistance or replace advice from participating financial institutions.</p><p className="mt-2">Final lending decisions are made by the participating financial institution based on its assessment and applicable requirements.</p></section>
     <div className={`${surface} mt-4 flex flex-col gap-2 p-4 sm:flex-row sm:flex-wrap`} aria-label="Scheme actions"><PmmyOfficialLink/><a className={secondary} href="#profile">Update Business Profile</a><PmmySave saved={saved} save={save}/></div>
@@ -673,15 +701,61 @@ function PmmyDetails({scheme, profile, saved, save}: {scheme: Scheme; profile: P
 }
 function Details({scheme, profile, saved, save, assessment}: {scheme: Scheme; profile: Profile; saved: boolean; save: () => void; assessment: boolean}) {
   if (scheme.id === 'mudra' && !assessment) return <PmmyDetails scheme={scheme} profile={profile} saved={saved} save={save}/>;
+  const {details,loading,error}=useSchemeDetails(scheme.id);
+  const [explanation,setExplanation]=useState<ExplanationResult|null>(null);
+  const [followUp,setFollowUp]=useState<FollowUpResult|null>(null);
+  const [followUpQuestion,setFollowUpQuestion]=useState('');
+  const [freeTierConfirmed,setFreeTierConfirmed]=useState(false);
+  const [aiLoading,setAiLoading]=useState(false);
+  const [aiError,setAiError]=useState('');
+  const [recordLoading,setRecordLoading]=useState(false);
+  const [recordError,setRecordError]=useState('');
   const {rows,status} = assess(scheme,profile);
   const unknown = rows.filter(r=>r.state==='Unknown');
   const unanswered = unknown.filter(needsClarification);
   const authorityChecks = unknown.filter(r=>!needsClarification(r));
+  const canonicalId=canonicalSchemeId(scheme.id);
+  const typedProfile=toTypedProfile(profile);
+  const explain=async()=>{
+    setAiLoading(true);
+    setAiError('');
+    try{
+      setExplanation(await api.explain(canonicalId,typedProfile,freeTierConfirmed));
+    }catch(reason){
+      setAiError(reason instanceof SchemeNavigatorApiError ? reason.message : 'The explanation could not be loaded.');
+    }finally{setAiLoading(false);}
+  };
+  const ask=async()=>{
+    if(!followUpQuestion.trim()){setAiError('Enter a question about this scheme.');return;}
+    setAiLoading(true);
+    setAiError('');
+    try{
+      setFollowUp(await api.followUp(canonicalId,typedProfile,followUpQuestion,freeTierConfirmed));
+    }catch(reason){
+      setAiError(reason instanceof SchemeNavigatorApiError ? reason.message : 'The follow-up could not be answered.');
+    }finally{setAiLoading(false);}
+  };
+  const exportRecord=async()=>{
+    setRecordLoading(true);
+    setRecordError('');
+    try{
+      const response=await api.createAssessmentRecord(canonicalId,typedProfile);
+      const blob=new Blob([response.serialized],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=`scheme-navigator-${canonicalId}.assessment.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }catch(reason){
+      setRecordError(reason instanceof SchemeNavigatorApiError ? reason.message : 'The assessment record could not be created.');
+    }finally{setRecordLoading(false);}
+  };
   return <><a className={`${textLink} mb-2`} href={assessment ? schemeHref(scheme.id) : '#schemes'} onClick={assessment && scheme.id==='mudra' ? followRoute : undefined}><Icon name="back" size={16}/>{assessment ? 'Back to scheme details' : 'Back to schemes'}</a><Heading title={assessment ? 'Eligibility assessment' : scheme.name} description={assessment ? scheme.name : `${scheme.authority} · ${scheme.jurisdiction} · ${scheme.category}`} extra={<button className={secondary} onClick={save} aria-pressed={saved}><Icon name="bookmark" filled={saved} size={17}/>{saved ? 'Remove from saved' : 'Save scheme'}</button>}/>
   <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3"><div className="min-w-0 flex-1 basis-[260px]"><div className="flex flex-wrap items-center gap-2.5"><h2 className="text-base font-bold text-navy">Preliminary eligibility assessment</h2><StatusBadge status={status}/></div><p className="mt-2 text-sm leading-5 text-navy">{eligibilitySummary[status]}</p></div>{!assessment && <a className={secondary} href={`#assessment/${scheme.id}`}>View Full Assessment <Icon name="arrow" size={16}/></a>}</div></div>
   <nav aria-label="On this page" className="mb-4 flex flex-wrap gap-x-5 border-b border-line">{!assessment && <SectionJump id="scheme-overview">Overview</SectionJump>}<SectionJump id="scheme-conditions">Conditions to check</SectionJump>{!assessment && <SectionJump id="scheme-process">Application process</SectionJump>}<SectionJump id="official-sources">Official sources</SectionJump></nav>
   <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]"><div className="grid min-w-0 gap-4">
-    {!assessment && <><Panel title="Overview" sectionId="scheme-overview"><p>{scheme.description}</p><h3 className="mt-4 font-bold text-navy">Who the scheme is intended for</h3><p className="mt-1">{intendedFor(scheme)}</p></Panel><Panel title="Benefits and support"><span className="font-semibold text-navy">{supportTypes[scheme.category]}: </span>{scheme.benefit}</Panel></>}
+    {!assessment && <><Panel title="Overview" sectionId="scheme-overview"><p>{details?.scheme.summary ?? scheme.description}</p><h3 className="mt-4 font-bold text-navy">Who the scheme is intended for</h3><p className="mt-1">{intendedFor(scheme)}</p></Panel><Panel title="Benefits and support"><span className="font-semibold text-navy">{supportTypes[scheme.category]}: </span>{details?.benefits.map(benefit=><p key={benefit.id} className="mt-2"><strong className="text-navy">{benefit.name}:</strong> {benefit.display_text}{benefit.uncertainty_note && ` ${benefit.uncertainty_note}`}</p>) ?? scheme.benefit}</Panel></>}
     <Panel title="Conditions to check" sectionId="scheme-conditions"><p className="mb-2">{scheme.id!=='mudra' && `${scheme.condition} `}These checks are based on your profile and cover only selected scheme conditions.</p>
       {scheme.jurisdiction==='Karnataka Government' && <dl className="mb-3 space-y-1 rounded-lg bg-canvas p-3">{industrialLocationContext(profile).map(([label,value])=><div className="wrap-anywhere" key={label}><dt className="inline font-semibold text-navy">{label}: </dt><dd className="inline">{value}</dd></div>)}</dl>}
       <AssessmentRows scheme={scheme} profile={profile}/>
@@ -692,9 +766,30 @@ function Details({scheme, profile, saved, save, assessment}: {scheme: Scheme; pr
       {!unknown.length && <p>No information is missing for the conditions checked here. The official authority or lender may ask for more.</p>}
       <div className="mt-2 flex flex-wrap gap-2"><a className={secondary} href="#profile">Update Business Profile</a>{unanswered.length > 0 && <a className={textLink} href={`#clarify/${scheme.id}`}>Answer clarification questions <Icon name="arrow" size={16}/></a>}</div>
     </Panel>
-    {!assessment && <><Panel title="Documents and preparation">{scheme.documents}</Panel><Panel title="Application process" sectionId="scheme-process"><ol className="space-y-3">{scheme.process.map((p,i)=><li className="flex items-start gap-3" key={p}><span className="grid size-7 shrink-0 place-items-center rounded-full bg-blue-50 font-semibold text-blue-800">{i+1}</span>{p}</li>)}</ol></Panel></>}
+    {!assessment && <><Panel title="Documents and preparation">{loading ? 'Loading authoritative document records.' : details?.documents.map(document=><p key={document.id} className="mt-2"><strong className="text-navy">{document.name}</strong> — {document.requirement_status}: {document.description}</p>) ?? scheme.documents}</Panel><Panel title="Application process" sectionId="scheme-process"><ol className="space-y-3">{details?.application_steps.sort((a,b)=>a.order-b.order).map(step=><li className="flex items-start gap-3" key={step.id}><span className="grid size-7 shrink-0 place-items-center rounded-full bg-blue-50 font-semibold text-blue-800">{step.order}</span><div>{step.description}{step.url && <><br/><a className={textLink} target="_blank" rel="noreferrer" href={step.url}>Open official step <Icon name="external" size={14}/></a></>}</div></li>) ?? scheme.process.map((p,i)=><li className="flex items-start gap-3" key={p}><span className="grid size-7 shrink-0 place-items-center rounded-full bg-blue-50 font-semibold text-blue-800">{i+1}</span>{p}</li>)}</ol></Panel></>}
+    {assessment && <Panel title="AI explanation and follow-up">
+      <p>AI is optional and never changes the deterministic assessment.</p>
+      <label className="mt-3 flex min-h-11 items-start gap-2 rounded-lg border border-line p-3">
+        <input type="checkbox" className="mt-0.5 size-4 accent-brand" checked={freeTierConfirmed} onChange={event=>setFreeTierConfirmed(event.target.checked)} />
+        <span>I understand that this is an optional Free-tier provider request. Use my assessment context only for the requested explanation.</span>
+      </label>
+      <button type="button" className={`${secondary} mt-3`} disabled={aiLoading} onClick={explain}>{aiLoading ? 'Loading explanation…' : 'Explain this assessment'}</button>
+      {explanation && <div className="mt-4 rounded-lg bg-canvas p-4"><p className="font-semibold text-navy">{explanation.summary}</p><p className="mt-2">{explanation.text}</p>{explanation.fallback_reason && <p className="mt-2">Fallback: {explanation.fallback_reason}</p>}{explanation.source_references.length>0 && <ul className="mt-2 list-disc pl-5">{explanation.source_references.map(source=><li key={source.source_id}><a className={textLink} target="_blank" rel="noreferrer" href={source.official_url}>{source.title}</a></li>)}</ul>}</div>}
+      <form className="mt-4 grid gap-2" onSubmit={event=>{event.preventDefault();void ask();}}>
+        <label htmlFor="scheme-follow-up" className="font-semibold text-navy">Follow-up question</label>
+        <input id="scheme-follow-up" className={input} value={followUpQuestion} maxLength={500} onChange={event=>setFollowUpQuestion(event.target.value)} placeholder="Ask about the selected scheme"/>
+        <button type="submit" className={secondary} disabled={aiLoading}>{aiLoading ? 'Submitting…' : 'Ask about this scheme'}</button>
+      </form>
+      {followUp && <div className="mt-3 rounded-lg border border-line p-3"><p>{followUp.text}</p>{followUp.source_references.map(source=><a key={source.source_id} className={`${textLink} mr-3`} target="_blank" rel="noreferrer" href={source.official_url}>{source.title}</a>)}{followUp.fallback_reason && <p className="mt-2">Fallback: {followUp.fallback_reason}</p>}</div>}
+      {aiError && <p className="mt-3 font-medium text-rose-800" role="alert">{aiError}</p>}
+    </Panel>}
+    {assessment && <Panel title="Assessment record">
+      <p>Create a minimized, hash-signed export of the server-evaluated result. Replay remains fail-closed and uses the immutable release snapshot.</p>
+      <button type="button" className={`${secondary} mt-3`} disabled={recordLoading} onClick={exportRecord}>{recordLoading ? 'Creating record…' : 'Download assessment record'}</button>
+      {recordError && <p className="mt-3 font-medium text-rose-800" role="alert">{recordError}</p>}
+    </Panel>}
     <Alert>{disclaimer}</Alert>
-  </div><aside className="min-w-0 xl:sticky xl:top-5"><OfficialSources scheme={scheme}/></aside></div></>;
+  </div><aside className="min-w-0 xl:sticky xl:top-5"><OfficialSources scheme={scheme} details={details} loading={loading} error={error}/></aside></div></>;
 }
 function Clarify({scheme, profile, update, notify}: {scheme: Scheme; profile: Profile; update:(key:FieldKey,value:string)=>void; notify:(message:string)=>void}) {
   const [fields] = useState(() => {
@@ -715,21 +810,78 @@ function Discovery({profile, saved, toggle, initialStatus}: {profile: Profile; s
   const initial = initialStatus && Object.hasOwn(statusLabels,initialStatus) ? initialStatus : 'all';
   const filterKey = `discovery-filters-${initial}`;
   const [filters,setFilters] = useState(()=>session(filterKey,{...defaultFilters,status:initial}));
+  const [catalogSchemes,setCatalogSchemes] = useState<SchemeSummary[]>([]);
+  const [discoveryResults,setDiscoveryResults] = useState<Array<{scheme_id:string;route_relevance:string;why_suggested:string[];what_is_unresolved:string[]}>>([]);
+  const [discoveryLoading,setDiscoveryLoading] = useState(true);
+  const [discoveryError,setDiscoveryError] = useState('');
   useEffect(()=>{
     persist(filterKey,filters);
     persist('last-discovery-status',initial);
   },[filterKey,filters,initial]);
+  useEffect(()=>{
+    let active=true;
+    setDiscoveryLoading(true);
+    setDiscoveryError('');
+    const typedProfile=toTypedProfile(profile);
+    Promise.all([
+      api.schemes(),
+      api.discover(typedProfile,supportNeedsForProfile(profile)),
+    ]).then(([catalog,discovery])=>{
+      if(!active)return;
+      setCatalogSchemes(catalog.schemes);
+      setDiscoveryResults(discovery.results);
+      setDiscoveryLoading(false);
+    }).catch((error: unknown)=>{
+      if(!active)return;
+      setCatalogSchemes([]);
+      setDiscoveryResults([]);
+      setDiscoveryLoading(false);
+      setDiscoveryError(error instanceof SchemeNavigatorApiError ? error.message : 'The scheme catalogue could not be loaded.');
+    });
+    return ()=>{active=false;};
+  },[profile]);
   const filterRef = useRef<HTMLDialogElement>(null);
   const [filterOpen,setFilterOpen] = useState(false);
   const set = (key: keyof typeof defaultFilters, value: string) => setFilters(f=>({...f,[key]:value}));
   const clear = () => setFilters(f=>({...defaultFilters,query:f.query,sort:f.sort}));
   const applied = filterControls.flatMap(f=>f.options.filter(([value])=>filters[f.key]===value).map(([,label])=>({label,key:f.key})));
-  const list = schemes.filter(s => (filters.category==='all' || filters.category===s.category) && (filters.status==='all'||filters.status===assess(s,profile).status) && (filters.jurisdiction==='all'||filters.jurisdiction===s.jurisdiction) && filters.query.toLowerCase().trim().split(/\s+/).every(term=>`${s.name} ${s.authority} ${s.jurisdiction} ${supportTypes[s.category]} ${s.need} ${s.description} ${s.benefit} ${s.id}`.toLowerCase().includes(term))).sort((a,b)=>filters.sort==='alphabetical' ? a.name.localeCompare(b.name) : discoveryPriority(b,profile,assess(b,profile).status)-discoveryPriority(a,profile,assess(a,profile).status));
+  const canonicalByFrontendId: Record<string,string> = {
+    mudra:'IN-CENTRAL-001',
+    cgtmse:'IN-CENTRAL-002',
+    zed:'IN-CENTRAL-003',
+    micro:'KA-STATE-001',
+    small:'KA-STATE-002',
+  };
+  const backendById=new Map(catalogSchemes.map(scheme=>[scheme.id,scheme]));
+  const discoveryIndex=new Map(discoveryResults.map((result,index)=>[result.scheme_id,index]));
+  const displaySchemes=schemes.map(scheme=>{
+    const canonicalId=canonicalByFrontendId[scheme.id];
+    const backend=backendById.get(canonicalId);
+    return backend ? {
+      ...scheme,
+      name:backend.name,
+      description:backend.summary,
+      benefit:backend.benefit,
+      official:backend.official_scheme_url,
+    } : scheme;
+  });
+  const list = displaySchemes.filter(s => (filters.category==='all' || filters.category===s.category) && (filters.status==='all'||filters.status===assess(s,profile).status) && (filters.jurisdiction==='all'||filters.jurisdiction===s.jurisdiction) && filters.query.toLowerCase().trim().split(/\s+/).every(term=>`${s.name} ${s.authority} ${s.jurisdiction} ${supportTypes[s.category]} ${s.need} ${s.description} ${s.benefit} ${s.id}`.toLowerCase().includes(term))).sort((a,b)=>{
+    if(filters.sort==='alphabetical') return a.name.localeCompare(b.name);
+    const aIndex=discoveryIndex.get(canonicalByFrontendId[a.id]);
+    const bIndex=discoveryIndex.get(canonicalByFrontendId[b.id]);
+    if(aIndex!==undefined && bIndex!==undefined) return aIndex-bIndex;
+    if(aIndex!==undefined)return -1;
+    if(bIndex!==undefined)return 1;
+    return discoveryPriority(b,profile,assess(b,profile).status)-discoveryPriority(a,profile,assess(a,profile).status);
+  });
   const count = list.filter(s=>assess(s,profile).status==='match').length;
   const primaryResults = filters.sort==='recommended' ? list.filter(s=>isPrimaryDiscovery(s,profile,assess(s,profile).status)) : [];
   const comparison = list.filter(s=>!primaryResults.includes(s));
   const renderCards = (results: Scheme[]) => <div className="grid gap-4 lg:grid-cols-2">{results.map(s=><SchemeCard key={s.id} scheme={s} profile={profile} saved={Boolean(saved[s.id])} onSave={()=>toggle(s.id)}/>)}</div>;
-  return <><Hero profile={profile}/><section aria-label="Scheme catalogue" className="mt-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-[24px] font-bold tracking-[-0.035em] text-navy">Explore schemes</h2><p role="status" className="mt-0.5 text-sm text-muted"><span className="font-semibold text-ink">{list.length} {list.length === 1 ? 'scheme' : 'schemes'}</span><span aria-hidden="true"> · </span>{count} potential {count===1?'match':'matches'}</p></div><a href="#profile" className={`${secondary} text-navy`}><Icon name="briefcase" size={17}/> Edit business profile</a></div>
+  return <><Hero profile={profile}/><section aria-label="Scheme catalogue" className="mt-5">
+    {discoveryLoading && <div className="mb-3" role="status"><Alert>Loading the authoritative scheme catalogue and discovery routes.</Alert></div>}
+    {discoveryError && <div className="mb-3" role="alert"><Alert>{discoveryError} The displayed catalogue is unavailable until the API responds.</Alert></div>}
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-[24px] font-bold tracking-[-0.035em] text-navy">Explore schemes</h2><p role="status" className="mt-0.5 text-sm text-muted"><span className="font-semibold text-ink">{list.length} {list.length === 1 ? 'scheme' : 'schemes'}</span><span aria-hidden="true"> · </span>{count} potential {count===1?'match':'matches'}</p></div><a href="#profile" className={`${secondary} text-navy`}><Icon name="briefcase" size={17}/> Edit business profile</a></div>
     <div className="mt-3 flex flex-wrap gap-2.5"><label className="relative min-w-0 basis-full md:flex-1"><span className="sr-only">Search schemes</span><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"><Icon name="search" size={18}/></span><input type="search" className={`${input} pl-10`} value={filters.query} onChange={e=>set('query',e.target.value)} placeholder="Search by scheme name, keyword or benefit"/></label><button className={`${secondary} ${applied.length ? 'border-blue-200 bg-blue-50 text-blue-800' : ''}`} aria-haspopup="dialog" aria-expanded={filterOpen} aria-controls="scheme-filters" onClick={()=>{filterRef.current?.showModal();setFilterOpen(true);}}><Icon name="filter" size={18}/> Filters{applied.length>0 && <span className="rounded-full bg-blue-100 px-2 text-xs text-blue-900">{applied.length} <span className="sr-only">active</span></span>}</button><label className="min-w-0 flex-1 md:flex-none"><span className="sr-only">Sort schemes</span><select className={`${input} font-medium`} value={filters.sort} onChange={e=>set('sort',e.target.value)}><option value="recommended">Sort: Relevance</option><option value="alphabetical">Sort: A–Z</option></select></label></div>
     <dialog ref={filterRef} id="scheme-filters" aria-labelledby="filter-title" onClose={()=>setFilterOpen(false)} className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[95dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-line bg-white p-5 backdrop:bg-slate-900/45 sm:top-0 sm:left-auto sm:h-dvh sm:max-h-dvh sm:w-[390px] sm:rounded-none sm:p-6">
       <div className="flex items-start justify-between gap-3"><div><h2 id="filter-title" className="text-xl font-bold text-navy">Filter schemes</h2><p className="mt-1 text-sm leading-5 text-muted">Narrow the catalogue by what matters to your business.</p></div><button className={iconButton} type="button" onClick={()=>filterRef.current?.close()} aria-label="Close filters"><Icon name="x"/></button></div>
@@ -835,6 +987,8 @@ export default function App() {
   const [toast,setToast] = useState('');
   const [drawer,setDrawer] = useState(false);
   const [reset,setReset] = useState<'new'|'sample'|null>(null);
+  const [apiStatus,setApiStatus] = useState<'loading'|'ready'|'error'>('loading');
+  const [apiError,setApiError] = useState('');
   const menuRef = useRef<HTMLDialogElement>(null);
   const resetRef = useRef<HTMLDialogElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -854,6 +1008,25 @@ export default function App() {
   useEffect(()=>{window.scrollTo(0,0);mainRef.current?.focus({preventScroll:true});},[path]);
   useEffect(()=>{persist('profile',ownProfile);persist('saved',saved);persist('sample',sample);},[ownProfile,saved,sample]);
   useEffect(()=>{persist('active-demo',demoId);persist('demo-profiles',demoProfiles);},[demoId,demoProfiles]);
+  useEffect(()=>{
+    let active=true;
+    setApiStatus('loading');
+    setApiError('');
+    const typedProfile=toTypedProfile(profile);
+    Promise.all(schemes.map(scheme=>api.assess(canonicalSchemeId(scheme.id),typedProfile)))
+      .then((results: AssessmentResult[])=>{
+        if(!active)return;
+        setAssessmentCache(results);
+        setApiStatus('ready');
+      })
+      .catch((error: unknown)=>{
+        if(!active)return;
+        setAssessmentCache([]);
+        setApiStatus('error');
+        setApiError(error instanceof SchemeNavigatorApiError ? error.message : 'The Scheme Navigator API is unavailable.');
+      });
+    return ()=>{active=false;};
+  },[profile]);
   useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(''),3200);return ()=>window.clearTimeout(timer);},[toast]);
   useEffect(()=>{const el=menuRef.current;if(drawer && !el?.open)el?.showModal();else if(!drawer && el?.open)el.close();},[drawer]);
   useEffect(()=>{const el=resetRef.current;if(reset && !el?.open)el?.showModal();else if(!reset && el?.open)el.close();},[reset]);
@@ -886,6 +1059,8 @@ export default function App() {
   <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[1400px] px-4 py-5 focus:outline-none sm:px-7 sm:py-7 lg:px-8">
   {['schemes','profile','review'].includes(route) ? <ScenarioPicker value={demo?.id ?? ''} sample={sample} onChange={setDemoId}/>
     : demo && ['scheme','assessment','clarify','dashboard','saved','onboarding'].includes(route) && <div className="mb-4"><Alert>Fictional demonstration scenario: {demo.label}. <a className={textLink} href="#schemes">Change discovery profile</a></Alert></div>}
+  {apiStatus==='loading' && <div className="mb-4" role="status"><Alert>Loading preliminary assessments from the Scheme Navigator API.</Alert></div>}
+  {apiStatus==='error' && <div className="mb-4" role="alert"><Alert>{apiError} Eligibility results shown here will remain unavailable until the API responds.</Alert></div>}
   {route==='schemes' ? <Discovery key={path} profile={profile} saved={saved} toggle={toggle} initialStatus={param}/> : route==='dashboard' ? <Dashboard profile={profile} saved={saved}/> : route==='profile'||route==='review' ? <ProfileReview profile={profile} review={route==='review'} save={saveProfile}/> : route==='onboarding' ? <Wizard profile={profile} update={update} setNeeds={v=>setProfile(p=>({...p,needs:v}))} step={Math.min(6,Math.max(1,Number(param)||1))-1} notify={setToast}/> : route==='saved' ? <><Heading title="Saved Schemes" description="Keep useful schemes together and revisit their current preliminary assessment."/><div className="grid gap-4 lg:grid-cols-2">{schemes.filter(s=>saved[s.id]).map(s=><SchemeCard key={s.id} scheme={s} profile={profile} saved onSave={()=>toggle(s.id)} savedView savedDate={saved[s.id]}/>)}</div>{!Object.keys(saved).length && <Empty title="No saved schemes yet" text="Use the bookmark on any scheme to keep it here for later." action={<a className={primary} href="#schemes">Find schemes <Icon name="arrow" size={16}/></a>}/>}</> : (route==='scheme'||route==='assessment') && scheme ? <Details scheme={scheme} profile={profile} saved={Boolean(saved[scheme.id])} save={()=>toggle(scheme.id)} assessment={route==='assessment'}/> : route==='clarify' && scheme ? <Clarify key={scheme.id} scheme={scheme} profile={profile} update={update} notify={setToast}/> : route==='help' ? <Help/> : route==='design' ? <DesignGuide/> : route==='settings' ? <><Heading title="Settings" description="Manage your prototype workspace and explore the design guide."/><div className="grid gap-4"><Panel title="Browser session"><p>Profile answers and saved schemes stay in this browser session. This workspace is not linked to an account.</p><div className="mt-4 flex flex-wrap gap-2"><button className={secondary} onClick={()=>setReset('new')}>Start a new profile</button><button className={secondary} onClick={()=>setReset('sample')}>Restore sample workspace</button></div></Panel><Panel title="About this preview"><div className="flex flex-wrap items-center gap-x-5"><a className={textLink} href="#home">Public site <Icon name="arrow" size={15}/></a><a className={textLink} href="#design">Product & Design Guide <Icon name="arrow" size={15}/></a><a className={textLink} href="#privacy">Privacy</a></div></Panel></div></> : <Empty title="This page isn’t available" text="Return to the catalogue to continue exploring." action={<a className={primary} href="#schemes">Find schemes</a>}/>}
   </main></div>
   <dialog ref={resetRef} aria-labelledby="reset-title" className="fixed inset-0 m-auto w-[min(430px,calc(100%-2rem))] rounded-xl border border-line p-6 backdrop:bg-slate-900/45" onClose={()=>setReset(null)}><h2 id="reset-title" className="text-xl font-bold text-navy">{reset==='sample'?'Restore sample workspace?':'Start a new business profile?'}</h2><p className="mt-2 text-sm leading-6 text-muted">This replaces your saved profile and clears scenario edits and saved schemes from this browser session.</p><div className="mt-5 flex flex-wrap justify-end gap-2"><button className={secondary} autoFocus onClick={()=>setReset(null)}>Cancel</button><button className={primary} onClick={resetWorkspace}>Confirm</button></div></dialog>
